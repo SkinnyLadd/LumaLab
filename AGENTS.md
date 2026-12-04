@@ -2,7 +2,7 @@
 
 ## Read before work
 
-- `PROJECT_CONTEXT.md` (scope), `docs/ARCHITECTURE.md` (contracts), `docs/PLAN.md` (tickets), `docs/STATUS.md` (real state), `CONVENTIONS.md` (git/PR/docs rules). Inspect the live repo and `git status`. If a file is missing, report it; don't invent progress.
+- `docs/PROJECT_CONTEXT.md` (scope), `docs/ARCHITECTURE.md` (contracts), `docs/PLAN.md` (tickets), `docs/STATUS.md` (real state), `docs/CONVENTIONS.md` (git/PR/docs rules). The web app lives in `app/`; code paths in the docs are relative to it. Inspect the live repo and `git status`. If a file is missing, report it; don't invent progress.
 - Conflicting requirements: flag them, don't silently resolve them. A ticket is the authorised unit of work, not permission to expand the product.
 
 ## Roles

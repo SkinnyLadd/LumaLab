@@ -19,7 +19,11 @@ Only observed facts. Update in every PR.
 | E2E        | `moon run app:e2e`              | 1/1 passed (Chromium headless shell 159, production preview) |
 | Dev server | `pnpm exec vite` + HTTP request | served `index.html` on :5173                                 |
 
+Re-verified after moving the app into `app/` and the docs into `docs/` (same day): starting with no `app/node_modules` and no `.moon/cache`, `moon run app:check` installed dependencies and passed all 6 tasks; `moon run app:e2e` passed 1/1.
+
 Notes:
+
+- Right after the move, one run failed because `.moon/cache` was stale; clearing the cache fixed it. Clear `.moon/cache` if tasks fail with missing modules after a restructure.
 
 - moon 2.3.5 failed with pnpm 12 (looked for `pnpm.cjs`; pnpm 12 ships a native exe). Pinned moon 2.6.0, which works.
 - On Windows, moon task output contains harmless `#< CLIXML` PowerShell progress lines.

@@ -4,4 +4,3 @@ playwright-report
 test-results
 pnpm-lock.yaml
 .moon/cache
-docs/proposal/*.docx

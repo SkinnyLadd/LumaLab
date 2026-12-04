@@ -17,7 +17,7 @@
 ## Docs
 
 - [ ] `docs/STATUS.md` updated
-- [ ] Other affected docs updated (ARCHITECTURE / PLAN / PROJECT_CONTEXT / README), or none affected
+- [ ] Other affected docs updated (ARCHITECTURE / PLAN / PROJECT_CONTEXT / CONVENTIONS / README), or none affected
 
 ## Completeness
 

@@ -33,7 +33,7 @@ Every PR updates the docs it affects, in the same PR:
 
 - `docs/STATUS.md` — always (ticket state, verification evidence).
 - `docs/ARCHITECTURE.md` — if a contract changed (requires team approval first).
-- `PROJECT_CONTEXT.md` — if agreed scope changed.
+- `docs/PROJECT_CONTEXT.md` — if agreed scope changed.
 - `docs/PLAN.md` — if tickets were split, reordered or cut.
 - `README.md` — if setup or commands changed.
 

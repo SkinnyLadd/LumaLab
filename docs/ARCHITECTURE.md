@@ -18,9 +18,19 @@ Contracts that tickets implement against. Changing a contract needs team approva
 | ESLint 10 + typescript-eslint, Prettier 3 |                      | lint/format                                                                    |
 | `@mediapipe/tasks-vision`                 | 1.3.x                | **only installed by ticket T5a**; model + WASM copied into `public/mediapipe/` |
 
-Exact versions are in `package.json` and the lockfile. No backend. Static build served on localhost (secure context for the camera).
+Exact versions are in `app/package.json` and `app/pnpm-lock.yaml`. No backend. Static build served on localhost (secure context for the camera).
 
-## 2. Source tree
+## 2. Repository layout and source tree
+
+```
+.prototools  .moon/  .github/      toolchain pins, moon workspace, PR template
+AGENTS.md  CLAUDE.md  README.md    agent rulebooks (tools expect them at root), overview
+docs/                              context, conventions, architecture, plan, status, proposal/
+app/                               the web app (moon project `app`); all code paths in docs are relative to here
+  package.json  pnpm-lock.yaml  moon.yml  vite/ts/eslint/prettier/playwright configs  index.html
+```
+
+### Source tree (`app/`)
 
 ```
 src/

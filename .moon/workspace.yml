@@ -1,6 +1,6 @@
-# moon v2 workspace: single project at the repo root.
+# moon v2 workspace: the web app lives in app/.
 projects:
-  app: '.'
+  app: 'app'
 
 vcs:
   defaultBranch: 'main'

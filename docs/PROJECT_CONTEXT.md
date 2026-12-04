@@ -7,7 +7,7 @@ Product source of truth. Decisions here were agreed by the team on 2026-12-04/05
 - Course: CS-337 Human Computer Interaction and Computer Graphics (BSCS, semester 5). Instructor: Dr. Farzana Jabeen.
 - Team: Ahsan Adil (dev lead, drives the agents), Hamza Malik, Maheen Munir. Task split is mainly for the presentation and is decided later.
 - AI-assisted development and the 3-person team are approved (per team). The proposal brief penalises more than 5% GenAI text, so the team rewrites submitted prose in their own words.
-- Source docs (outside repo, `../`): `COURSE-OUTLINE CS-337.pdf`, `Project List.docx` (items 6 and 26 inspire the gesture angle), `Project Proposal (3).docx` (proposal brief, due 2026-12-05).
+- Source docs (outside the repo, in its parent folder): `COURSE-OUTLINE CS-337.pdf`, `Project List.docx` (items 6 and 26 inspire the gesture angle), `Project Proposal (3).docx` (proposal brief, due 2026-12-05).
 - Course alignment: CLO-2 (rendering, animation, 3D, using algorithms and libraries), CLO-3 (effective UI), CLO-4 (iterative improvement). Lab 14 asks for flat, Gouraud and Phong shading, several light types, a PBR comparison, and intensity/colour/shadow study. The proposal brief requires an _intelligent_ (predictive, adaptive or emotional) interface.
 
 ## 2. Product

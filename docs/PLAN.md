@@ -1,6 +1,6 @@
 # LumaLab — Ticket plan
 
-Owner: Codex unless marked. One ticket per branch/PR (`CONVENTIONS.md`). Every ticket must pass `moon run app:check`, update `docs/STATUS.md`, and follow the contracts in `docs/ARCHITECTURE.md`. "Allowed paths" are where the ticket may write. Touching anything else needs a note in the PR explaining why.
+Owner: Codex unless marked. One ticket per branch/PR (`docs/CONVENTIONS.md`). **Code paths below are relative to `app/`.** Every ticket must pass `moon run app:check`, update `docs/STATUS.md`, and follow the contracts in `docs/ARCHITECTURE.md`. "Allowed paths" are where the ticket may write. Touching anything else needs a note in the PR explaining why.
 
 Parallelism: after T0, T1 and T2 can run in parallel worktrees (T2 codes against the state types from ARCHITECTURE §4; whichever merges second rebases). T4, T5b and T6 can run in parallel after T3.
 
@@ -50,7 +50,7 @@ Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESL
 ### T5a — Gesture spike + gate
 
 - **Goal:** install `@mediapipe/tasks-vision` (pinned), bundle the model + WASM locally, `CameraAdapter`, `PinchMachine`, `OneEuroFilter`, a dev-only spike page measuring engage/move/release and FPS.
-- **Allowed:** `src/input/gesture/**`, `public/mediapipe/**`, `package.json`/lockfile (that dependency only), `docs/STATUS.md`.
+- **Allowed:** `src/input/gesture/**`, `public/mediapipe/**`, `package.json`/`pnpm-lock.yaml` (that dependency only), `docs/STATUS.md` (repo root).
 - **Acceptance:** pinch machine and filter unit-tested with synthetic landmarks (engage/release hysteresis, re-baseline, stale-frame rejection, loss → freeze); tracks stop on disable. **Gate run by humans** on the T480 and the Legion per PROJECT_CONTEXT §3; results recorded verbatim in STATUS. Decision: proceed to T5b or cut G1.
 - **Excludes:** integration into the studio UI.
 
