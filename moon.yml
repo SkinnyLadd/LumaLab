@@ -1,0 +1,52 @@
+language: 'typescript'
+layer: 'application'
+stack: 'frontend'
+
+fileGroups:
+  sources:
+    - 'src/**/*'
+    - 'index.html'
+    - 'public/**/*'
+  configs:
+    - 'package.json'
+    - 'tsconfig.json'
+    - 'vite.config.ts'
+    - 'eslint.config.js'
+    - '.prettierrc.json'
+    - 'playwright.config.ts'
+
+tasks:
+  dev:
+    command: 'vite'
+    preset: 'server'
+
+  lint:
+    command: 'eslint .'
+    inputs: ['@group(sources)', '@group(configs)', 'e2e/**/*']
+
+  format:
+    command: 'prettier --check .'
+    inputs: ['@group(sources)', '@group(configs)', 'e2e/**/*', '**/*.md']
+
+  typecheck:
+    command: 'tsc --noEmit'
+    inputs: ['@group(sources)', '@group(configs)', 'e2e/**/*']
+
+  test:
+    command: 'vitest run'
+    inputs: ['@group(sources)', '@group(configs)']
+
+  build:
+    command: 'vite build'
+    inputs: ['@group(sources)', '@group(configs)']
+    outputs: ['dist']
+
+  e2e:
+    command: 'playwright test'
+    inputs: ['@group(sources)', '@group(configs)', 'e2e/**/*']
+    options:
+      cache: false
+
+  check:
+    command: 'noop'
+    deps: ['lint', 'format', 'typecheck', 'test', 'build']

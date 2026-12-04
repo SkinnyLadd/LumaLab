@@ -1,0 +1,7 @@
+# moon v2 workspace: single project at the repo root.
+projects:
+  app: '.'
+
+vcs:
+  defaultBranch: 'main'
+  provider: 'github'

@@ -1,0 +1,5 @@
+# Versions come from .prototools (versionFromPrototools defaults to true).
+javascript:
+  packageManager: 'pnpm'
+node: {}
+pnpm: {}
