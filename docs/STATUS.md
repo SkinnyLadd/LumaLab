@@ -5,9 +5,26 @@ Only observed facts. Update in every PR.
 ## Current state (2026-12-05)
 
 - **T0 Repo foundation: done** (Claude, committed directly to `main` as the bootstrap, per team decision).
-- **T1 Domain core + store: implemented on `feat/t1-domain-core`.** Includes scene and challenge setup data, light and shadow geometry, command arbitration, and the external store with a React selector hook. The app still renders the scaffold placeholder.
+- **T1 Domain core + store: merged in PR #1.** Includes scene and challenge setup data, light and shadow geometry, command arbitration, and the external store with a React selector hook.
+- **T2 Renderer greybox: implemented on `feat/t2-renderer-greybox`.** The app opens a full-viewport studio with three primitives, a spotlight and marker, shadows, bounded orbit and zoom, and click selection. The renderer handles camera resets and time-based sweep playback from the store.
 - Proposal draft: `docs/proposal/LumaLab_Proposal.docx` (title page + 3 pages, TNR 12, single spacing; page count checked by exporting through MS Word). **Team must rewrite it in their own words before submitting** (brief: >5% GenAI → −5).
-- Next: T2 (renderer greybox and sweep playback), after T1 merges.
+- Next after T2 merges is T3 (UI shell, controls, keyboard and the Explore vertical-slice gate).
+
+## T2 verification (Windows, 2026-12-05)
+
+| Command | Observed result |
+| --- | --- |
+| `git fetch origin` and `git rebase origin/main` | Succeeded and brought in merged T1. |
+| `proto run pnpm -- install --offline --frozen-lockfile` (from `app/`) | Passed with pnpm 12.26.0, reusing 239 cached packages. |
+| `moon run app:check` (first run) | Lint, format, build and 57 Vitest tests passed. Typecheck flagged the test types for Playwright canvas access and the OrbitControls spy. Those types were corrected. |
+| `moon run app:check` (final run) | All 6 tasks passed, including lint, format, typecheck, 57/57 Vitest tests across 6 files, and the production build. |
+| `moon run app:e2e` | 2/2 passed in headless Chromium on the production preview. WebGL2 was available and the canvas and heading were present with no console errors. The separate forced-unavailable test showed the readable fallback. |
+| `moon run app:dev` | Vite served the studio on `http://localhost:5173/`. |
+| `proto run node -- --input-type=module` (from `app/`, Playwright script via stdin) | Used Chromium with `--use-angle=swiftshader --enable-unsafe-swiftshader` at 1280×720. The driver reported ANGLE/SwiftShader and the script observed zero console or page errors. |
+
+Manual inspection of the dev-server screenshots showed the sphere, cube and torus knot, shadows across the disc, and the light marker above and to the right of the objects at the default view. Clicking the cube showed its outline. An upward drag stopped at a shallow, above-ground view and kept the cube selected. In a separate browser page using the same dev renderer and store, dispatching `resetView` after orbiting restored the initial screenshot pixel for pixel. The unit tests also check that the light marker shares the spotlight's calculated world position.
+
+The visual check used software WebGL in headless Chromium. Headed-browser visuals, physical GPU behavior and performance on the T480 and Legion, real driver-induced context loss, and webcam behavior are unverified. Vite reported that the minified JavaScript chunk exceeds its 500 kB warning threshold. Codex implemented T2 using the three.js 0.187.0 APIs and the T1 domain and store.
 
 ## T1 verification (Windows, 2026-12-05)
 
@@ -46,7 +63,7 @@ Notes:
 ## Not yet verified
 
 - Anything on Hamza's Legion (demo machine).
-- WebGL2 / GPU behaviour, webcam: no 3D code exists yet.
+- Hardware-accelerated WebGL2 / GPU behaviour and webcam.
 - Branch protection: not configured (private repo; see the T0 handoff).
 
 ## Gate results
