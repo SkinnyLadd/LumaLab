@@ -1,0 +1,246 @@
+import { describe, expect, it } from 'vitest';
+import { CHALLENGE_SETUPS } from './challenges';
+import { INITIAL_STUDIO_STATE } from './defaults';
+import { reduce } from './reducer';
+import type { ChallengeResult, StudioState } from './state';
+
+const NOW = 1_250;
+const initial = INITIAL_STUDIO_STATE;
+const result: ChallengeResult = { passed: false, metrics: { angle: 30 }, feedback: 'Try again.' };
+const sweeping: StudioState = {
+  ...initial,
+  sweep: { playing: true, startedAt: 500, startAzimuthDeg: 30 },
+};
+const matchLight: StudioState = {
+  ...sweeping,
+  mode: 'challenge',
+  challengeId: 'matchLight',
+  challengeResult: result,
+  referencePreview: true,
+  selectedObjectId: 'cube',
+  viewResetToken: 2,
+  light: { azimuthDeg: 90, elevationDeg: 60, intensity: 1.4, type: 'point' },
+  surfaces: { ...initial.surfaces, cube: { shading: 'flat', finish: 'matte' } },
+};
+const sourcedLightCommands = [
+  { type: 'setLightDirection', azimuthDeg: 60, elevationDeg: 70 },
+  { type: 'nudgeLight', dAzimuthDeg: 15, dElevationDeg: 25 },
+  { type: 'setIntensity', intensity: 1.5 },
+] as const;
+
+describe('studio commands', () => {
+  it('starts in Explore with the documented light, surfaces and no automatic sweep', () => {
+    expect(initial).toMatchObject({
+      mode: 'explore',
+      challengeId: null,
+      selectedObjectId: null,
+      light: { azimuthDeg: 45, elevationDeg: 45, intensity: 1, type: 'spot' },
+      surfaces: {
+        sphere: { shading: 'phong', finish: 'glossy' },
+        cube: { shading: 'phong', finish: 'glossy' },
+        torusKnot: { shading: 'phong', finish: 'glossy' },
+      },
+      sweep: { playing: false, startedAt: null },
+      referencePreview: false,
+      challengeResult: null,
+      gesture: 'off',
+      viewResetToken: 0,
+    });
+  });
+
+  it('selects and deselects an object', () => {
+    const selected = reduce(initial, { type: 'selectObject', id: 'cube' }, NOW);
+    expect(selected).toEqual({ ...initial, selectedObjectId: 'cube' });
+    expect(reduce(selected, { type: 'selectObject', id: null }, NOW)).toEqual(initial);
+  });
+
+  it('changes only the named surface and preserves its other property', () => {
+    const shaded = reduce(initial, { type: 'setShading', id: 'cube', shading: 'flat' }, NOW);
+    const finished = reduce(shaded, { type: 'setFinish', id: 'cube', finish: 'matte' }, NOW);
+    expect(shaded.surfaces.cube).toEqual({ shading: 'flat', finish: 'glossy' });
+    expect(finished.surfaces.cube).toEqual({ shading: 'flat', finish: 'matte' });
+    expect(finished.surfaces.sphere).toBe(initial.surfaces.sphere);
+    expect(finished.surfaces.torusKnot).toBe(initial.surfaces.torusKnot);
+    expect(initial.surfaces.cube).toEqual({ shading: 'phong', finish: 'glossy' });
+  });
+
+  it('wraps absolute and relative directions and clamps elevation at both bounds', () => {
+    const directed = reduce(
+      initial,
+      { type: 'setLightDirection', azimuthDeg: -10, elevationDeg: 100, source: 'ui' },
+      NOW,
+    );
+    expect(directed.light).toEqual({ ...initial.light, azimuthDeg: 350, elevationDeg: 80 });
+
+    const nudged = reduce(
+      directed,
+      { type: 'nudgeLight', dAzimuthDeg: 20, dElevationDeg: -100, source: 'keyboard' },
+      NOW,
+    );
+    expect(nudged.light).toEqual({ ...initial.light, azimuthDeg: 10, elevationDeg: 10 });
+    expect(
+      reduce(
+        nudged,
+        { type: 'nudgeLight', dAzimuthDeg: -20, dElevationDeg: 0, source: 'keyboard' },
+        NOW,
+      ).light.azimuthDeg,
+    ).toBe(350);
+  });
+
+  it.each([
+    [-0.5, 0],
+    [1.4, 1.4],
+    [3, 2],
+  ])('clamps intensity %s to %s', (intensity, expected) => {
+    const next = reduce(initial, { type: 'setIntensity', intensity, source: 'ui' }, NOW);
+    expect(next.light).toEqual({ ...initial.light, intensity: expected });
+  });
+
+  it('normalises non-finite direction and clamps non-finite elevation and intensity', () => {
+    const next = reduce(
+      initial,
+      { type: 'setLightDirection', azimuthDeg: Infinity, elevationDeg: NaN, source: 'ui' },
+      NOW,
+    );
+    expect(next.light).toMatchObject({ azimuthDeg: 0, elevationDeg: 10 });
+    expect(
+      reduce(next, { type: 'setIntensity', intensity: NaN, source: 'ui' }, NOW).light.intensity,
+    ).toBe(0);
+    expect(
+      reduce(next, { type: 'setIntensity', intensity: Infinity, source: 'ui' }, NOW).light
+        .intensity,
+    ).toBe(2);
+  });
+
+  it('resets only the view token', () => {
+    const next = reduce(matchLight, { type: 'resetView' }, NOW);
+    expect(next).toEqual({ ...matchLight, viewResetToken: matchLight.viewResetToken + 1 });
+    expect(next.light).toBe(matchLight.light);
+    expect(next.surfaces).toBe(matchLight.surfaces);
+  });
+});
+
+describe('light arbitration and sweep', () => {
+  describe.each(['ui', 'keyboard'] as const)('%s input', (source) => {
+    it.each(sourcedLightCommands)('$type stops the sweep and releases engagement', (command) => {
+      const next = reduce({ ...sweeping, gesture: 'engaged' }, { ...command, source }, NOW);
+      expect(next.light).not.toEqual(sweeping.light);
+      expect(next.sweep).toEqual({ ...sweeping.sweep, playing: false, startedAt: null });
+      expect(next.gesture).toBe('ready');
+    });
+  });
+
+  it('setLightType changes the type, stops the sweep and releases engagement', () => {
+    const next = reduce(
+      { ...sweeping, gesture: 'engaged' },
+      { type: 'setLightType', lightType: 'directional' },
+      NOW,
+    );
+    expect(next.light).toEqual({ ...sweeping.light, type: 'directional' });
+    expect(next.sweep).toEqual({ ...sweeping.sweep, playing: false, startedAt: null });
+    expect(next.gesture).toBe('ready');
+  });
+
+  it.each(sourcedLightCommands)('$type from gesture needs engagement', (command) => {
+    const gestureCommand = { ...command, source: 'gesture' as const };
+    const ready = { ...sweeping, gesture: 'ready' as const };
+    expect(reduce(sweeping, gestureCommand, NOW)).toBe(sweeping);
+    expect(reduce(ready, gestureCommand, NOW)).toBe(ready);
+
+    const next = reduce({ ...ready, gesture: 'engaged' }, gestureCommand, NOW);
+    expect(next.light).not.toEqual(ready.light);
+    expect(next.gesture).toBe('engaged');
+    expect(next.sweep).toBe(ready.sweep);
+  });
+
+  it('allows explicit play, applies a sweep tick and pauses at the supplied azimuth', () => {
+    const playing = reduce(initial, { type: 'playSweep' }, NOW);
+    expect(playing.sweep).toEqual({ playing: true, startedAt: NOW, startAzimuthDeg: 45 });
+    expect(playing.light).toBe(initial.light);
+    expect(reduce(playing, { type: 'playSweep' }, NOW + 100)).toBe(playing);
+
+    const ticked = reduce(
+      playing,
+      { type: 'setLightDirection', azimuthDeg: 48, elevationDeg: 45, source: 'sweep' },
+      NOW + 100,
+    );
+    expect(ticked.light).toEqual({ ...playing.light, azimuthDeg: 48 });
+    expect(ticked.sweep).toBe(playing.sweep);
+    expect(ticked.gesture).toBe('off');
+
+    const paused = reduce(ticked, { type: 'pauseSweep', azimuthDeg: 370 }, NOW + 110);
+    expect(paused.light).toEqual({ ...initial.light, azimuthDeg: 10 });
+    expect(paused.sweep).toEqual({ ...playing.sweep, playing: false, startedAt: null });
+  });
+});
+
+describe('challenge modes', () => {
+  it('requires a challenge ID to enter challenge mode', () => {
+    expect(reduce(initial, { type: 'setMode', mode: 'challenge' }, NOW)).toBe(initial);
+  });
+
+  it('applies the start state, clears feedback and preview, and stops the sweep', () => {
+    const next = reduce(
+      matchLight,
+      { type: 'setMode', mode: 'challenge', challengeId: 'reproduceSurface' },
+      NOW,
+    );
+    expect(next).toEqual({
+      ...matchLight,
+      ...CHALLENGE_SETUPS.reproduceSurface.start,
+      challengeId: 'reproduceSurface',
+      challengeResult: null,
+      referencePreview: false,
+      sweep: { ...matchLight.sweep, playing: false, startedAt: null },
+    });
+  });
+
+  it('keeps the current light and surfaces when returning to Explore', () => {
+    const next = reduce(matchLight, { type: 'setMode', mode: 'explore' }, NOW);
+    expect(next).toEqual({
+      ...matchLight,
+      mode: 'explore',
+      challengeId: null,
+      challengeResult: null,
+      referencePreview: false,
+    });
+    expect(next.light).toBe(matchLight.light);
+    expect(next.surfaces).toBe(matchLight.surfaces);
+  });
+
+  it('toggles preview without changing the work or result', () => {
+    const current = reduce(matchLight, { type: 'setReferencePreview', on: false }, NOW);
+    expect(current).toEqual({ ...matchLight, referencePreview: false });
+    expect(current.light).toBe(matchLight.light);
+    expect(current.surfaces).toBe(matchLight.surfaces);
+
+    const preview = reduce(current, { type: 'setReferencePreview', on: true }, NOW);
+    expect(preview).toEqual(matchLight);
+    expect(preview.light).toBe(matchLight.light);
+    expect(preview.surfaces).toBe(matchLight.surfaces);
+  });
+
+  it('ignores preview without an active reference', () => {
+    const preview = { type: 'setReferencePreview', on: true } as const;
+    const shadowTarget = reduce(
+      initial,
+      { type: 'setMode', mode: 'challenge', challengeId: 'shadowTarget' },
+      NOW,
+    );
+    expect(reduce(initial, preview, NOW)).toBe(initial);
+    expect(reduce(shadowTarget, preview, NOW)).toBe(shadowTarget);
+  });
+
+  it('resets the challenge light, surfaces and result while preserving the view', () => {
+    const next = reduce(matchLight, { type: 'resetChallenge' }, NOW);
+    expect(next).toEqual({
+      ...matchLight,
+      ...CHALLENGE_SETUPS.matchLight.start,
+      challengeResult: null,
+    });
+  });
+
+  it('ignores resetChallenge in Explore', () => {
+    expect(reduce(initial, { type: 'resetChallenge' }, NOW)).toBe(initial);
+  });
+});
