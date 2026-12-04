@@ -2,13 +2,13 @@
 
 Owner: Codex unless marked. One ticket per branch/PR (`docs/CONVENTIONS.md`). **Code paths below are relative to `app/`.** Every ticket must pass `moon run app:check`, update `docs/STATUS.md`, and follow the contracts in `docs/ARCHITECTURE.md`. "Allowed paths" are where the ticket may write. Touching anything else needs a note in the PR explaining why.
 
-Parallelism: after T0, T1 and T2 can run in parallel worktrees (T2 codes against the state types from ARCHITECTURE §4; whichever merges second rebases). T4, T5b and T6 can run in parallel after T3.
+Parallelism: T2 starts once T1 is merged (it builds on T1's state, scene and geometry modules). T5a can run in parallel with T2/T3. T4, T5b and T6 can run in parallel after T3.
 
 | ID  | Title                                                                 | Day | Deps                        |
 | --- | --------------------------------------------------------------------- | --- | --------------------------- |
 | T0  | Repo foundation (Claude)                                              | 1   | —                           |
 | T1  | Domain core + store                                                   | 1   | T0                          |
-| T2  | Renderer greybox                                                      | 1   | T0 (types from T1 contract) |
+| T2  | Renderer greybox                                                      | 1   | T1                          |
 | T3  | UI shell, controls, keyboard, Explore → vertical-slice gate           | 2   | T1, T2                      |
 | T5a | Gesture spike + gate                                                  | 2   | T1                          |
 | T4  | Shading models, finishes, light types                                 | 3   | T2                          |
@@ -36,9 +36,9 @@ Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESL
 
 - **Goal:** `StudioRenderer` with three objects on a platform, ground, main spotlight + ambient/hemisphere fill, shadows, light marker, selection outline (non-colour cue: outline + label handled by UI), bounded OrbitControls, click-pick, `viewResetToken` reset, resize/DPR cap, WebGL2-unavailable/context-lost error, full dispose. Temporary dev harness allowed in `src/app/` only if removed or turned into the real composition by T3.
 - **Allowed:** `src/graphics/**`, `src/app/**`, `e2e/**`.
-- **Contracts:** ARCHITECTURE §3 (scene layout, light formula), §7 (shading models arrive in T4; use `MeshStandardMaterial` for now). Consumes `src/domain/state.ts`, `scene.ts` and `geometry.ts` from T1. If T1 is not merged yet, create only those files, copied exactly from the contract; on rebase, keep T1's versions.
+- **Contracts:** ARCHITECTURE §3 (scene layout, light formula), §7 (shading models arrive in T4; use `MeshStandardMaterial` for now). Consumes `src/domain/state.ts`, `scene.ts`, `geometry.ts` and the store from T1 (merged first). Includes renderer-side sweep playback: the rAF loop computes the displayed azimuth and calls `onSweepTick` (§7); the play/pause UI is T6.
 - **Acceptance:** light position matches the §3 formula (unit test on a pure helper); `update()` is idempotent; pick ignores drags; dispose leaves no rAF/listeners (test with mocks); Playwright: page loads with a canvas and no console errors; manual: visuals on the T480 recorded in STATUS.
-- **Excludes:** custom shaders, sweep, reference preview, UI panels.
+- **Excludes:** custom shaders, sweep play/pause UI and reduced-motion handling (T6), reference preview, UI panels.
 
 ### T3 — UI shell, controls, keyboard, Explore → vertical-slice gate
 
@@ -62,7 +62,7 @@ Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESL
 
 ### T6 — Challenges, reference preview, resets, sweep
 
-- **Goal:** extend T1's challenge setups into full definitions (titles, instructions, checks) plus the `checkChallenge` command (ARCHITECTURE §8), Challenge mode UI (instructions, check button, result feedback, reset challenge), reference/current toggle, ground target marker, light-sweep play/pause with reduced-motion handling.
+- **Goal:** extend T1's challenge setups into full definitions (titles, instructions, checks) plus the `checkChallenge` command (ARCHITECTURE §8), Challenge mode UI (instructions, check button, result feedback, reset challenge), reference/current toggle, ground target marker, light-sweep play/pause controls with reduced-motion handling (renderer playback already exists from T2).
 - **Allowed:** `src/domain/challenges*`, `src/graphics/**`, `src/ui/**`, `e2e/**`.
 - **Acceptance:** unit tests for each check (pass/fail at tolerance boundaries, wraparound); reference toggle never mutates current state; manual light input stops the sweep; Playwright: complete `matchLight` via controls.
 
