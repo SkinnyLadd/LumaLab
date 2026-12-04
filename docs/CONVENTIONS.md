@@ -17,6 +17,7 @@
 
 - Default flow: branch → PR to `main` → human review → merge. Ahsan reviews and merges.
 - **Merge method: normal merge commit.** Squash or rebase only when explicitly specified or suggested for that PR.
+- Merge commit title uses the commit format with the PR number, e.g. `feat(graphics): merge T2 renderer greybox (#2)`, with a short body summarising the change and the review evidence.
 - Direct commits to `main` are allowed only for low-risk, non-blocking changes (typo fixes, `STATUS.md` updates, small doc corrections). Anything touching code, config or dependencies goes through a PR.
 - PR title uses the commit format. Fill in the template: ticket, what/why, verification evidence, unverified paths, docs updated.
 - One ticket per PR. Keep diffs focused; no unrelated formatting.

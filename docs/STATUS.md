@@ -6,9 +6,9 @@ Only observed facts. Update in every PR.
 
 - **T0 Repo foundation: done** (Claude, committed directly to `main` as the bootstrap, per team decision).
 - **T1 Domain core + store: merged in PR #1.** Includes scene and challenge setup data, light and shadow geometry, command arbitration, and the external store with a React selector hook.
-- **T2 Renderer greybox: implemented on `feat/t2-renderer-greybox`.** The app opens a full-viewport studio with three primitives, a spotlight and marker, shadows, bounded orbit and zoom, and click selection. The renderer handles camera resets and time-based sweep playback from the store.
+- **T2 Renderer greybox: merged in PR #2** (reviewed by Claude: `app:check` 57/57 and `app:e2e` 2/2 re-run with the moon cache off; headless-Chromium screenshots checked). The app opens a full-viewport studio with three primitives, a spotlight and marker, shadows, bounded orbit and zoom, and click selection. The renderer handles camera resets and time-based sweep playback from the store.
 - Proposal draft: `docs/proposal/LumaLab_Proposal.docx` (title page + 3 pages, TNR 12, single spacing; page count checked by exporting through MS Word). **Team must rewrite it in their own words before submitting** (brief: >5% GenAI → −5).
-- Next after T2 merges is T3 (UI shell, controls, keyboard and the Explore vertical-slice gate).
+- Next: T3 (UI shell, light controls, keyboard → vertical-slice gate) and T5a (gesture spike + gate), in parallel.
 
 ## T2 verification (Windows, 2026-12-05)
 

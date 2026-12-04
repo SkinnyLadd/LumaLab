@@ -42,15 +42,15 @@ Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESL
 
 ### T3 — UI shell, controls, keyboard, Explore → vertical-slice gate
 
-- **Goal:** studio layout (viewport-dominant; side panel with light controls, object selection list, surface controls, reset view, status line); keyboard bindings (arrows = nudge light, +/- = intensity, 1/2/3 = select object, R = reset view, documented in an in-app shortcuts list); loading and error states; Explore mode wired end to end.
+- **Goal:** studio layout (viewport-dominant; side panel with light direction/intensity controls, object selection list, reset view, status line; surface and light-type controls arrive with T4, which makes them actually render); keyboard bindings (arrows = nudge light, +/- = intensity, 1/2/3 = select object, R = reset view, documented in an in-app shortcuts list); loading and error states; Explore mode wired end to end.
 - **Allowed:** `src/ui/**`, `src/input/keyboard*`, `src/app/**`, `e2e/**`, `index.html`, `src/styles/**`.
-- **Acceptance:** everything doable by keyboard and click without dragging; visible focus; selected object named in text + outlined; displayed values match state; Playwright journey: select the cube, set the light by slider and by keyboard, reset view keeps light values. **Gate:** a teammate does select → light → surface → reset without help.
+- **Acceptance:** everything doable by keyboard and click without dragging; visible focus; selected object named in text + outlined; displayed values match state; Playwright journey: select the cube, set the light by slider and by keyboard, reset view keeps light values. **Gate:** a teammate does select → change light → reset view without help.
 - **Excludes:** challenges, sweep, tutor, gesture.
 
 ### T5a — Gesture spike + gate
 
-- **Goal:** install `@mediapipe/tasks-vision` (pinned), bundle the model + WASM locally, `CameraAdapter`, `PinchMachine`, `OneEuroFilter`, a dev-only spike page measuring engage/move/release and FPS.
-- **Allowed:** `src/input/gesture/**`, `public/mediapipe/**`, `package.json`/`pnpm-lock.yaml` (that dependency only), `docs/STATUS.md` (repo root).
+- **Goal:** install `@mediapipe/tasks-vision` (pinned), bundle the model + WASM locally, `CameraAdapter`, `PinchMachine`, `OneEuroFilter`, pure calibration helper with defaults, and a dev-only spike page (`spike/gesture.html`, not part of the production build) that drives a light marker and records engage/move/release trials, FPS and inference time for the gate.
+- **Allowed:** `src/input/gesture/**`, `spike/**`, `public/mediapipe/**`, `scripts/**` (asset copy script), `moon.yml` / `package.json` scripts (only to wire that script), `package.json`/`pnpm-lock.yaml` (that dependency only), `.gitignore`, `docs/STATUS.md` and `docs/ATTRIBUTION.md` (repo root).
 - **Acceptance:** pinch machine and filter unit-tested with synthetic landmarks (engage/release hysteresis, re-baseline, stale-frame rejection, loss → freeze); tracks stop on disable. **Gate run by humans** on the T480 and the Legion per PROJECT_CONTEXT §3; results recorded verbatim in STATUS. Decision: proceed to T5b or cut G1.
 - **Excludes:** integration into the studio UI.
 
