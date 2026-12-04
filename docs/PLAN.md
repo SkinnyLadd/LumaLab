@@ -26,17 +26,17 @@ Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESL
 
 ### T1 — Domain core + store
 
-- **Goal:** state, defaults, commands, reducer with arbitration rules, geometry helpers, external store + `useStudio` hook.
+- **Goal:** state types, defaults, scene layout data, commands, reducer with arbitration and mode semantics, geometry helpers (`lightPosition`, `angleDiff`, `shadowPoint`), `CHALLENGE_SETUPS` data, external store + `useStudio` hook.
 - **Allowed:** `src/domain/**`, `src/store/**`.
-- **Contracts:** ARCHITECTURE §3–6, §8 helper `shadowPoint`.
-- **Acceptance:** unit tests cover: every command; azimuth wraparound (e.g. 350 + 20 → 10); elevation/intensity clamps; arbitration rules 1–5; `resetView` only bumps the token; `resetChallenge` restores the start state; `setReferencePreview` doesn't mutate light/surfaces; `angleDiff` edge cases (±180); `shadowPoint` for spot/point and directional, including near-horizontal light; store subscribe/unsubscribe and selector stability.
-- **Excludes:** challenge definitions beyond types (T6), any UI or three.js.
+- **Contracts:** ARCHITECTURE §3–6 and the T1 part of §8 (`ChallengeSetup`, `CHALLENGE_SETUPS`, `shadowPoint`).
+- **Acceptance:** unit tests cover: every command; azimuth wraparound (e.g. 350 + 20 → 10); elevation/intensity clamps; arbitration rules 1–5; `resetView` only bumps the token; `setMode` / `resetChallenge` apply the challenge start state (and are no-ops where §5 says so); the `shadowTarget` solution light lands inside the target and the start light does not; `setReferencePreview` doesn't mutate light/surfaces; `angleDiff` edge cases (±180); `shadowPoint` for spot/point and directional, including near-horizontal light; store subscribe/unsubscribe and selector stability.
+- **Excludes:** challenge titles/instructions/checks and `checkChallenge` (T6); gesture commands (T5); any UI or three.js; new dependencies.
 
 ### T2 — Renderer greybox
 
 - **Goal:** `StudioRenderer` with three objects on a platform, ground, main spotlight + ambient/hemisphere fill, shadows, light marker, selection outline (non-colour cue: outline + label handled by UI), bounded OrbitControls, click-pick, `viewResetToken` reset, resize/DPR cap, WebGL2-unavailable/context-lost error, full dispose. Temporary dev harness allowed in `src/app/` only if removed or turned into the real composition by T3.
 - **Allowed:** `src/graphics/**`, `src/app/**`, `e2e/**`.
-- **Contracts:** ARCHITECTURE §3, §7 (shading models arrive in T4; use `MeshStandardMaterial` for now).
+- **Contracts:** ARCHITECTURE §3 (scene layout, light formula), §7 (shading models arrive in T4; use `MeshStandardMaterial` for now). Consumes `src/domain/state.ts`, `scene.ts` and `geometry.ts` from T1. If T1 is not merged yet, create only those files, copied exactly from the contract; on rebase, keep T1's versions.
 - **Acceptance:** light position matches the §3 formula (unit test on a pure helper); `update()` is idempotent; pick ignores drags; dispose leaves no rAF/listeners (test with mocks); Playwright: page loads with a canvas and no console errors; manual: visuals on the T480 recorded in STATUS.
 - **Excludes:** custom shaders, sweep, reference preview, UI panels.
 
@@ -62,7 +62,7 @@ Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESL
 
 ### T6 — Challenges, reference preview, resets, sweep
 
-- **Goal:** the three challenge definitions + checks (ARCHITECTURE §8), Challenge mode UI (instructions, check button, result feedback, reset challenge), reference/current toggle, ground target marker, light-sweep play/pause with reduced-motion handling.
+- **Goal:** extend T1's challenge setups into full definitions (titles, instructions, checks) plus the `checkChallenge` command (ARCHITECTURE §8), Challenge mode UI (instructions, check button, result feedback, reset challenge), reference/current toggle, ground target marker, light-sweep play/pause with reduced-motion handling.
 - **Allowed:** `src/domain/challenges*`, `src/graphics/**`, `src/ui/**`, `e2e/**`.
 - **Acceptance:** unit tests for each check (pass/fail at tolerance boundaries, wraparound); reference toggle never mutates current state; manual light input stops the sweep; Playwright: complete `matchLight` via controls.
 

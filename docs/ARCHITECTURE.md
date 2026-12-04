@@ -55,6 +55,8 @@ Tests are colocated as `*.test.ts(x)`. Pure modules (`domain`, `tutor`, `input/g
 - Azimuth normalised to [0, 360). Elevation clamped to [10, 80]. Intensity clamped to [0, 2], step 0.05.
 - Angular difference: `angleDiff(a, b) = ((b - a + 540) % 360) - 180`, giving a result in [-180, 180).
 - Time: `performance.now()` milliseconds, passed in explicitly to pure functions (no hidden clocks), so tests are deterministic.
+- Light sweep: azimuth advances at `SWEEP_DEG_PER_SEC = 30` from `sweep.startAzimuthDeg`; elevation and intensity unchanged.
+- Scene layout (pure data, `src/domain/scene.ts`, owned by T1; the renderer builds meshes from it): platform disc radius 4 on y = 0; `sphere` centre (−1.6, 0.6, 0.4), radius 0.6; `cube` centre (0, 0.5, −0.4), edge 1.0; `torusKnot` centre (1.6, 0.7, 0.4), radius 0.45, tube 0.15. Default camera at (0, 4, 9) looking at (0, 0.5, 0).
 - Device pixel ratio capped at 2. Shadow map 1024² by default (2048² only if measured fine on the T480).
 
 ## 4. State (`src/domain/state.ts`)
@@ -66,6 +68,7 @@ type Finish = 'matte' | 'glossy';
 type LightType = 'spot' | 'point' | 'directional';
 type Mode = 'explore' | 'challenge';
 type ChallengeId = 'shadowTarget' | 'matchLight' | 'reproduceSurface';
+type GestureStatus = 'off' | 'requesting' | 'unavailable' | 'searching' | 'ready' | 'engaged' | 'lost';
 
 interface LightState {
   azimuthDeg: number;
@@ -87,7 +90,7 @@ interface StudioState {
   referencePreview: boolean; // show the challenge reference instead of current; never mutates current
   sweep: { playing: boolean; startedAt: number | null; startAzimuthDeg: number };
   viewResetToken: number; // incremented by resetView; renderer resets its camera when it changes
-  gesture: GestureStatus; // 'off' when G1 absent (T5 extends)
+  gesture: GestureStatus; // always 'off' until T5 adds the commands that change it
   challengeResult: ChallengeResult | null; // last check result
 }
 ```
@@ -114,12 +117,19 @@ type Command =
   | { type: 'playSweep' }
   | { type: 'pauseSweep'; azimuthDeg: number }
   | { type: 'resetView' }
-  | { type: 'resetChallenge' }
-  | { type: 'checkChallenge' };
+  | { type: 'resetChallenge' };
+// T6 adds { type: 'checkChallenge' } together with the check functions.
 type InputSource = 'ui' | 'keyboard' | 'gesture' | 'sweep';
 ```
 
 T5 and T7 may add commands (`gesture*`, `tutor*`) in their own tickets, documented here.
+
+### Mode semantics
+
+- `setMode { mode: 'challenge', challengeId }`: sets `mode`/`challengeId`, applies that challenge's `start` light and surfaces, clears `challengeResult`, sets `referencePreview` false and stops the sweep. Without `challengeId` it is a no-op.
+- `setMode { mode: 'explore' }`: `challengeId` null, `referencePreview` false, `challengeResult` null; light and surfaces are kept.
+- `setReferencePreview { on: true }` is ignored unless the active challenge has a `reference`.
+- `resetChallenge` is a no-op in explore mode.
 
 ### Arbitration rules (reducer-enforced)
 
@@ -166,14 +176,21 @@ class StudioRenderer {
 
 ## 8. Challenges (`src/domain/challenges.ts`)
 
+Split across tickets: **T1** owns the setup data (`CHALLENGE_SETUPS`), which the reducer needs for `setMode` and `resetChallenge`. **T6** adds titles, instructions, check functions and the `checkChallenge` command.
+
 ```ts
-interface ChallengeDef {
+interface ChallengeSetup {
+  // T1
   id: ChallengeId;
-  title: string;
-  instructions: string;
   concepts: Concept[];
   start: { light: LightState; surfaces: Record<ObjectId, SurfaceState> };
   reference?: { light?: LightState; surfaces?: Partial<Record<ObjectId, SurfaceState>> };
+  target?: { x: number; z: number; radius: number }; // ground disc, shadowTarget only
+}
+interface ChallengeDef extends ChallengeSetup {
+  // T6
+  title: string;
+  instructions: string;
   check(state: StudioState, tolerance: Tolerance): ChallengeResult;
 }
 interface ChallengeResult {
@@ -188,6 +205,14 @@ interface Tolerance {
   groundRadius: number;
 }
 ```
+
+Setup data (all `start` values = defaults from §4 unless stated):
+
+- `shadowTarget` — concepts `[direction]`; no reference; `target` = `shadowPoint` of the solution light {az 200°, el 40°, spot} through the sphere centre, radius 0.35 (computed in code, not hard-coded).
+- `matchLight` — concepts `[direction, intensity]`; reference light {az 300°, el 30°, intensity 1.4, spot}.
+- `reproduceSurface` — concepts `[specular, shading]`; reference surfaces `{ sphere: { shading: 'flat', finish: 'matte' } }`.
+
+Checks (T6):
 
 - `shadowTarget`: hit = intersection of the ray from the light position through the sphere centre with y = 0 (directional light: along the light direction). Pass if `|hit − target| ≤ target.radius`. The pure helper `shadowPoint(light, objectCentre)` lives in `src/domain/geometry.ts`.
 - `matchLight`: pass if `|angleDiff(az)| ≤ tol.angleDeg`, `|Δel| ≤ tol.angleDeg` and `|Δintensity| ≤ tol.intensity`.
