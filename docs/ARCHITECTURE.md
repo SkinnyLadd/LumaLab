@@ -138,6 +138,7 @@ T5 and T7 may add commands (`gesture*`, `tutor*`) in their own tickets, document
 3. `setReferencePreview` never changes `light` or `surfaces`. Challenge checks always use the current state, never the reference.
 4. `resetChallenge` restores that challenge's documented start state (light + surfaces) and clears `challengeResult`; it does not touch the camera. `resetView` only increments `viewResetToken`.
 5. With `prefers-reduced-motion`, `playSweep` is still allowed when explicitly pressed, but never autoplays.
+6. Gesture vs sweep (implemented in T5b): the command that moves `gesture` to `'engaged'` also stops the sweep, so the sweep and the hand never drive the light at the same time.
 
 ## 6. Store (`src/store/`)
 
