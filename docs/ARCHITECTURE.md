@@ -51,9 +51,9 @@ Tests are colocated as `*.test.ts(x)`. Pure modules (`domain`, `tutor`, `input/g
 
 - World: right-handed, **Y up**, units in metres. Ground plane at y = 0. Scene centre at the origin.
 - Light position on a sphere of fixed radius `LIGHT_RADIUS = 6` around the origin: `x = r·cos(el)·sin(az)`, `y = r·sin(el)`, `z = r·cos(el)·cos(az)`. Azimuth 0° = +Z (toward the default camera), increasing clockwise when seen from above (toward +X).
-- **State stores degrees**; conversion to radians happens only at the graphics boundary.
+- **State and command payloads are always in degrees.** Any function that does trigonometry (domain geometry helpers such as `lightPosition`/`shadowPoint`, or graphics code) converts to radians internally. Radians never appear in state, commands or function signatures.
 - Azimuth normalised to [0, 360). Elevation clamped to [10, 80]. Intensity clamped to [0, 2], step 0.05.
-- Angular difference: `angleDiff(a, b) = ((b - a + 540) % 360) - 180`, giving a result in [-180, 180).
+- Angular difference: `angleDiff(a, b) = ((((b - a) % 360) + 540) % 360) - 180`. It accepts arbitrary (unnormalised) inputs and always returns a value in [-180, 180), e.g. `angleDiff(720, 0) = 0`, `angleDiff(0, 180) = -180`, `angleDiff(350, 10) = 20`.
 - Time: `performance.now()` milliseconds, passed in explicitly to pure functions (no hidden clocks), so tests are deterministic.
 - Light sweep: azimuth advances at `SWEEP_DEG_PER_SEC = 30` from `sweep.startAzimuthDeg`; elevation and intensity unchanged.
 - Scene layout (pure data, `src/domain/scene.ts`, owned by T1; the renderer builds meshes from it): platform disc radius 4 on y = 0; `sphere` centre (−1.6, 0.6, 0.4), radius 0.6; `cube` centre (0, 0.5, −0.4), edge 1.0; `torusKnot` centre (1.6, 0.7, 0.4), radius 0.45, tube 0.15. Default camera at (0, 4, 9) looking at (0, 0.5, 0).
@@ -133,7 +133,7 @@ T5 and T7 may add commands (`gesture*`, `tutor*`) in their own tickets, document
 
 ### Arbitration rules (reducer-enforced)
 
-1. Any light command with `source` `ui` or `keyboard` stops the sweep and, if gesture is `engaged`, ends engagement (it must be re-pinched).
+1. **Conventional light input** = `setLightDirection` / `nudgeLight` / `setIntensity` with `source` `ui` or `keyboard`, plus `setLightType` (which has no source field and is always conventional). It stops the sweep (`playing: false`, `startedAt: null`) and, if `gesture === 'engaged'`, sets `gesture` to `'ready'`: the hand is still tracked, but the user must release and pinch again (T5's pinch machine enforces the release).
 2. Light commands with `source: 'gesture'` are ignored unless the gesture state is `engaged`.
 3. `setReferencePreview` never changes `light` or `surfaces`. Challenge checks always use the current state, never the reference.
 4. `resetChallenge` restores that challenge's documented start state (light + surfaces) and clears `challengeResult`; it does not touch the camera. `resetView` only increments `viewResetToken`.
