@@ -1,0 +1,209 @@
+# LumaLab — Architecture and contracts
+
+Contracts that tickets implement against. Changing a contract needs team approval and an update here in the same PR. Type names are binding; internals are up to the implementing ticket.
+
+## 1. Stack (pinned)
+
+| Tool                                      | Version              | Notes                                                                          |
+| ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------ |
+| Node                                      | 26.14.0 (Active LTS) | via proto `.prototools`                                                        |
+| pnpm                                      | 12.26.0              | `.prototools` + `packageManager` in `package.json`                             |
+| moon                                      | 2.6.0                | task runner via proto; `moon run app:<task>` (2.3.x fails with pnpm 12)        |
+| TypeScript                                | 6.0.x                | 7.x is excluded: typescript-eslint supports `<6.1`                             |
+| React / react-dom                         | 19.x                 | UI panels only                                                                 |
+| Vite                                      | 8.x                  | `@vitejs/plugin-react` 6.x                                                     |
+| three                                     | 0.187.x              | direct use, no React Three Fiber; `OrbitControls` from `three/examples/jsm`    |
+| Vitest                                    | 5.x                  | jsdom environment for UI tests                                                 |
+| Playwright                                | 1.65.x               | Chromium smoke/journey tests in `e2e/`                                         |
+| ESLint 10 + typescript-eslint, Prettier 3 |                      | lint/format                                                                    |
+| `@mediapipe/tasks-vision`                 | 1.3.x                | **only installed by ticket T5a**; model + WASM copied into `public/mediapipe/` |
+
+Exact versions are in `package.json` and the lockfile. No backend. Static build served on localhost (secure context for the camera).
+
+## 2. Source tree
+
+```
+src/
+  domain/      pure: state types, defaults, commands, reducer, validation, geometry helpers, challenges + checks
+  store/       tiny external store (subscribe/getState/dispatch) + React hook via useSyncExternalStore
+  graphics/    StudioRenderer + scene, lights, materials, shading/ (GLSL), picking, camera, sweep
+  ui/          React components: layout, panels, controls, challenge/tutor panels, status
+  input/       keyboard bindings; gesture/ (camera adapter, pinch state machine, one-euro filter, calibration)
+  tutor/       pure: learner model (BKT), attempt log, misconception rules, hint ladder, frustration signals, persistence
+  app/         composition: creates store, renderer, adapters; wires subscriptions
+e2e/           Playwright tests
+public/        local static assets (later: mediapipe/)
+```
+
+Tests are colocated as `*.test.ts(x)`. Pure modules (`domain`, `tutor`, `input/gesture` logic) have no DOM or three.js imports.
+
+## 3. Conventions
+
+- World: right-handed, **Y up**, units in metres. Ground plane at y = 0. Scene centre at the origin.
+- Light position on a sphere of fixed radius `LIGHT_RADIUS = 6` around the origin: `x = r·cos(el)·sin(az)`, `y = r·sin(el)`, `z = r·cos(el)·cos(az)`. Azimuth 0° = +Z (toward the default camera), increasing clockwise when seen from above (toward +X).
+- **State stores degrees**; conversion to radians happens only at the graphics boundary.
+- Azimuth normalised to [0, 360). Elevation clamped to [10, 80]. Intensity clamped to [0, 2], step 0.05.
+- Angular difference: `angleDiff(a, b) = ((b - a + 540) % 360) - 180`, giving a result in [-180, 180).
+- Time: `performance.now()` milliseconds, passed in explicitly to pure functions (no hidden clocks), so tests are deterministic.
+- Device pixel ratio capped at 2. Shadow map 1024² by default (2048² only if measured fine on the T480).
+
+## 4. State (`src/domain/state.ts`)
+
+```ts
+type ObjectId = 'sphere' | 'cube' | 'torusKnot';
+type ShadingModel = 'flat' | 'gouraud' | 'phong' | 'pbr';
+type Finish = 'matte' | 'glossy';
+type LightType = 'spot' | 'point' | 'directional';
+type Mode = 'explore' | 'challenge';
+type ChallengeId = 'shadowTarget' | 'matchLight' | 'reproduceSurface';
+
+interface LightState {
+  azimuthDeg: number;
+  elevationDeg: number;
+  intensity: number;
+  type: LightType;
+}
+interface SurfaceState {
+  shading: ShadingModel;
+  finish: Finish;
+}
+
+interface StudioState {
+  mode: Mode;
+  challengeId: ChallengeId | null; // non-null iff mode === 'challenge'
+  selectedObjectId: ObjectId | null;
+  light: LightState;
+  surfaces: Record<ObjectId, SurfaceState>;
+  referencePreview: boolean; // show the challenge reference instead of current; never mutates current
+  sweep: { playing: boolean; startedAt: number | null; startAzimuthDeg: number };
+  viewResetToken: number; // incremented by resetView; renderer resets its camera when it changes
+  gesture: GestureStatus; // 'off' when G1 absent (T5 extends)
+  challengeResult: ChallengeResult | null; // last check result
+}
+```
+
+Defaults are in `src/domain/defaults.ts`: light az 45°, el 45°, intensity 1, spot; all surfaces `phong`/`glossy`; mode `explore`; nothing selected.
+
+**Camera state is owned by the renderer** (OrbitControls), not by the store. The store only holds `viewResetToken`. Reset view never touches light or surfaces.
+
+## 5. Commands (`src/domain/commands.ts`)
+
+Discriminated union; the reducer is `reduce(state, command, now) → state`, pure and total. Invalid values are clamped or normalised, never thrown.
+
+```ts
+type Command =
+  | { type: 'selectObject'; id: ObjectId | null }
+  | { type: 'setLightDirection'; azimuthDeg: number; elevationDeg: number; source: InputSource }
+  | { type: 'nudgeLight'; dAzimuthDeg: number; dElevationDeg: number; source: InputSource }
+  | { type: 'setIntensity'; intensity: number; source: InputSource }
+  | { type: 'setLightType'; lightType: LightType }
+  | { type: 'setShading'; id: ObjectId; shading: ShadingModel }
+  | { type: 'setFinish'; id: ObjectId; finish: Finish }
+  | { type: 'setMode'; mode: Mode; challengeId?: ChallengeId }
+  | { type: 'setReferencePreview'; on: boolean }
+  | { type: 'playSweep' }
+  | { type: 'pauseSweep'; azimuthDeg: number }
+  | { type: 'resetView' }
+  | { type: 'resetChallenge' }
+  | { type: 'checkChallenge' };
+type InputSource = 'ui' | 'keyboard' | 'gesture' | 'sweep';
+```
+
+T5 and T7 may add commands (`gesture*`, `tutor*`) in their own tickets, documented here.
+
+### Arbitration rules (reducer-enforced)
+
+1. Any light command with `source` `ui` or `keyboard` stops the sweep and, if gesture is `engaged`, ends engagement (it must be re-pinched).
+2. Light commands with `source: 'gesture'` are ignored unless the gesture state is `engaged`.
+3. `setReferencePreview` never changes `light` or `surfaces`. Challenge checks always use the current state, never the reference.
+4. `resetChallenge` restores that challenge's documented start state (light + surfaces) and clears `challengeResult`; it does not touch the camera. `resetView` only increments `viewResetToken`.
+5. With `prefers-reduced-motion`, `playSweep` is still allowed when explicitly pressed, but never autoplays.
+
+## 6. Store (`src/store/`)
+
+`createStore(initial, reduce, clock) → { getState, dispatch, subscribe }`. React reads via `useStudio(selector)` (built on `useSyncExternalStore`). The renderer subscribes directly; React is not in the render path. No other global state.
+
+## 7. Renderer (`src/graphics/StudioRenderer.ts`)
+
+```ts
+class StudioRenderer {
+  constructor(
+    canvas: HTMLCanvasElement,
+    opts: {
+      onPick(id: ObjectId | null): void;
+      onSweepTick(azimuthDeg: number): void;
+      onError(e: RendererError): void;
+    },
+  );
+  update(state: StudioState): void; // diff-apply; idempotent
+  dispose(): void; // geometries, materials, textures, renderer, listeners, rAF, ResizeObserver
+}
+```
+
+- Owns the `WebGLRenderer`, scene, camera, OrbitControls (bounded polar angle so the camera can't go below ground; distance limits), lights, light marker, selection outline, ground target marker.
+- **One rAF loop.** During the sweep, the loop computes the displayed azimuth from `sweep.startedAt` and the time, and calls `onSweepTick` at about 10 Hz. The app dispatches `setLightDirection` with `source: 'sweep'`.
+- Picking: raycast on pointer click (not drag: ignore if the pointer moved more than 4 px) → `onPick`. The renderer never dispatches commands itself.
+- WebGL2 unavailable or context lost → `onError`. The UI shows a readable error state.
+- Resize via `ResizeObserver`; DPR capped.
+- Reference preview: renders the challenge's reference light/surfaces instead of the current ones, using the same scene objects (no second renderer).
+
+### Shading (`src/graphics/shading/`)
+
+- Team-authored `ShaderMaterial` with a `uShadingModel` uniform/define: `flat` (face normal via `dFdx/dFdy` of view position), `gouraud` (Blinn–Phong evaluated per vertex, colour interpolated), `phong` (normal interpolated, Blinn–Phong per fragment). Uniforms: main light position/direction, type, colour, intensity, spot cone; ambient fill; `uShininess`/`uSpecular` from finish.
+- `pbr` uses `MeshStandardMaterial` (matte: roughness 0.9; glossy: roughness 0.2).
+- Custom-shaded objects cast shadows (three's depth material). The ground (`MeshStandardMaterial`) receives them. Self-shadowing on custom-shaded objects is a documented limitation unless it proves cheap.
+- Comments must explain each model's maths so that students can defend it.
+
+## 8. Challenges (`src/domain/challenges.ts`)
+
+```ts
+interface ChallengeDef {
+  id: ChallengeId;
+  title: string;
+  instructions: string;
+  concepts: Concept[];
+  start: { light: LightState; surfaces: Record<ObjectId, SurfaceState> };
+  reference?: { light?: LightState; surfaces?: Partial<Record<ObjectId, SurfaceState>> };
+  check(state: StudioState, tolerance: Tolerance): ChallengeResult;
+}
+interface ChallengeResult {
+  passed: boolean;
+  metrics: Record<string, number>;
+  feedback: string;
+}
+type Concept = 'direction' | 'intensity' | 'specular' | 'shading';
+interface Tolerance {
+  angleDeg: number;
+  intensity: number;
+  groundRadius: number;
+}
+```
+
+- `shadowTarget`: hit = intersection of the ray from the light position through the sphere centre with y = 0 (directional light: along the light direction). Pass if `|hit − target| ≤ target.radius`. The pure helper `shadowPoint(light, objectCentre)` lives in `src/domain/geometry.ts`.
+- `matchLight`: pass if `|angleDiff(az)| ≤ tol.angleDeg`, `|Δel| ≤ tol.angleDeg` and `|Δintensity| ≤ tol.intensity`.
+- `reproduceSurface`: exact match on shading + finish for the named object.
+- Tolerance defaults: angle 10°, intensity 0.15. The tutor (T7) may tighten them to 5° / 0.08 at high mastery.
+
+## 9. Tutor (`src/tutor/`, T7)
+
+- `LearnerModel`: per concept, BKT parameters `{pInit 0.2, pLearn 0.15, pSlip 0.1, pGuess 0.2}` (documented constants); `update(concept, correct) → P(mastery)`.
+- `AttemptLog`: last N `checkChallenge` attempts with the state snapshot, result and timestamp. Input for misconception rules and frustration signals.
+- `Misconception` rules: `(log, challenge) → {id, explanation} | null`. Pure and unit-tested with scripted logs.
+- Hint ladder: level 0–2 per challenge, advanced by failed checks; level 2 may request an in-scene cue (e.g. ghost marker) through state.
+- Frustration (I3): ≥3 failed checks within 60 s, ≥3 resets within 60 s, or 45 s idle in a challenge → help offer. Dismissible; each offer has a cooldown.
+- Persistence: `localStorage` key `lumalab.profile.v1` (mastery + calibration only, no raw logs). "Forget me" clears it.
+
+## 10. Gesture (`src/input/gesture/`, T5)
+
+- `CameraAdapter`: start/stop `getUserMedia`, owns the `HandLandmarker` (VIDEO mode, `numHands: 1`), runs `detectForVideo` on the main thread throttled to ≤30 Hz with one detection in flight. Emits `{landmarks, t} | {none, t}`. Stops all tracks on disable/dispose. A worker is only considered if measured FPS suffers.
+- `PinchMachine` (pure): states `off | requesting | unavailable | searching | ready | engaged | lost`; input = landmark frames; output = state + relative deltas. Hysteresis thresholds (engage < release), normalised by palm size (wrist → middle MCP), from calibration. Re-baselines on engage; ignores frames older than 150 ms.
+- `OneEuroFilter` (pure): params `minCutoff`, `beta`, `dCutoff`, documented. Applied to the pinch midpoint.
+- Mapping: x (mirrored preview) → azimuth, y → elevation, gain in degrees per normalised unit; dispatched as `nudgeLight` with `source: 'gesture'` at ≤30 Hz.
+- All transition logic is tested with synthetic landmark sequences.
+
+## 11. Testing seams
+
+- Pure modules: Vitest unit tests (reducer invariants, arbitration, wraparound, clamps, shadow geometry, challenge checks, BKT, misconceptions, pinch machine, filter).
+- UI: Vitest + jsdom for components with a mocked store; the renderer is mocked at the `StudioRenderer` boundary.
+- E2E: Playwright Chromium for key journeys (load, select, change light by slider/keyboard, complete a challenge, reset). WebGL runs in headless Chromium via software rendering; visual correctness is still checked manually.
+- Manual only (record results in STATUS): real visuals, real webcam, FPS on the T480 and the Legion, offline launch from a fresh browser session.

@@ -1,0 +1,88 @@
+# LumaLab — Ticket plan
+
+Owner: Codex unless marked. One ticket per branch/PR (`CONVENTIONS.md`). Every ticket must pass `moon run app:check`, update `docs/STATUS.md`, and follow the contracts in `docs/ARCHITECTURE.md`. "Allowed paths" are where the ticket may write. Touching anything else needs a note in the PR explaining why.
+
+Parallelism: after T0, T1 and T2 can run in parallel worktrees (T2 codes against the state types from ARCHITECTURE §4; whichever merges second rebases). T4, T5b and T6 can run in parallel after T3.
+
+| ID  | Title                                                                 | Day | Deps                        |
+| --- | --------------------------------------------------------------------- | --- | --------------------------- |
+| T0  | Repo foundation (Claude)                                              | 1   | —                           |
+| T1  | Domain core + store                                                   | 1   | T0                          |
+| T2  | Renderer greybox                                                      | 1   | T0 (types from T1 contract) |
+| T3  | UI shell, controls, keyboard, Explore → vertical-slice gate           | 2   | T1, T2                      |
+| T5a | Gesture spike + gate                                                  | 2   | T1                          |
+| T4  | Shading models, finishes, light types                                 | 3   | T2                          |
+| T6  | Challenges, reference preview, resets, light sweep                    | 3   | T3                          |
+| T5b | Full gesture mode (only if gate passed)                               | 3   | T3, T5a                     |
+| T7  | Tutor: learner model, hints, adaptive tolerance, misconceptions       | 4   | T6                          |
+| T8  | Frustration-aware help, onboarding, a11y, perf, offline pass → freeze | 4   | T7                          |
+| T9  | Evaluation kit + report/demo docs (Claude)                            | 4–5 | T6                          |
+
+---
+
+### T0 — Repo foundation (Claude)
+
+Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESLint/Prettier, Vitest + Playwright smoke, GitHub repo. No product features.
+
+### T1 — Domain core + store
+
+- **Goal:** state, defaults, commands, reducer with arbitration rules, geometry helpers, external store + `useStudio` hook.
+- **Allowed:** `src/domain/**`, `src/store/**`.
+- **Contracts:** ARCHITECTURE §3–6, §8 helper `shadowPoint`.
+- **Acceptance:** unit tests cover: every command; azimuth wraparound (e.g. 350 + 20 → 10); elevation/intensity clamps; arbitration rules 1–5; `resetView` only bumps the token; `resetChallenge` restores the start state; `setReferencePreview` doesn't mutate light/surfaces; `angleDiff` edge cases (±180); `shadowPoint` for spot/point and directional, including near-horizontal light; store subscribe/unsubscribe and selector stability.
+- **Excludes:** challenge definitions beyond types (T6), any UI or three.js.
+
+### T2 — Renderer greybox
+
+- **Goal:** `StudioRenderer` with three objects on a platform, ground, main spotlight + ambient/hemisphere fill, shadows, light marker, selection outline (non-colour cue: outline + label handled by UI), bounded OrbitControls, click-pick, `viewResetToken` reset, resize/DPR cap, WebGL2-unavailable/context-lost error, full dispose. Temporary dev harness allowed in `src/app/` only if removed or turned into the real composition by T3.
+- **Allowed:** `src/graphics/**`, `src/app/**`, `e2e/**`.
+- **Contracts:** ARCHITECTURE §3, §7 (shading models arrive in T4; use `MeshStandardMaterial` for now).
+- **Acceptance:** light position matches the §3 formula (unit test on a pure helper); `update()` is idempotent; pick ignores drags; dispose leaves no rAF/listeners (test with mocks); Playwright: page loads with a canvas and no console errors; manual: visuals on the T480 recorded in STATUS.
+- **Excludes:** custom shaders, sweep, reference preview, UI panels.
+
+### T3 — UI shell, controls, keyboard, Explore → vertical-slice gate
+
+- **Goal:** studio layout (viewport-dominant; side panel with light controls, object selection list, surface controls, reset view, status line); keyboard bindings (arrows = nudge light, +/- = intensity, 1/2/3 = select object, R = reset view, documented in an in-app shortcuts list); loading and error states; Explore mode wired end to end.
+- **Allowed:** `src/ui/**`, `src/input/keyboard*`, `src/app/**`, `e2e/**`, `index.html`, `src/styles/**`.
+- **Acceptance:** everything doable by keyboard and click without dragging; visible focus; selected object named in text + outlined; displayed values match state; Playwright journey: select the cube, set the light by slider and by keyboard, reset view keeps light values. **Gate:** a teammate does select → light → surface → reset without help.
+- **Excludes:** challenges, sweep, tutor, gesture.
+
+### T5a — Gesture spike + gate
+
+- **Goal:** install `@mediapipe/tasks-vision` (pinned), bundle the model + WASM locally, `CameraAdapter`, `PinchMachine`, `OneEuroFilter`, a dev-only spike page measuring engage/move/release and FPS.
+- **Allowed:** `src/input/gesture/**`, `public/mediapipe/**`, `package.json`/lockfile (that dependency only), `docs/STATUS.md`.
+- **Acceptance:** pinch machine and filter unit-tested with synthetic landmarks (engage/release hysteresis, re-baseline, stale-frame rejection, loss → freeze); tracks stop on disable. **Gate run by humans** on the T480 and the Legion per PROJECT_CONTEXT §3; results recorded verbatim in STATUS. Decision: proceed to T5b or cut G1.
+- **Excludes:** integration into the studio UI.
+
+### T4 — Shading models, finishes, light types
+
+- **Goal:** team-style GLSL `ShaderMaterial` with flat/Gouraud/Phong (Blinn–Phong), PBR via standard material, matte/glossy parameters, spot/point/directional switching with consistent shadow behaviour; UI controls for shading/finish per selected object and light type.
+- **Allowed:** `src/graphics/**`, `src/ui/**` (surface/light-type controls), tests.
+- **Acceptance:** the three models are visibly distinct on the sphere (Gouraud highlight faceting at low tessellation vs smooth Phong); objects still cast shadows; shader maths commented; manual visual check recorded; unit tests for material-parameter mapping.
+
+### T6 — Challenges, reference preview, resets, sweep
+
+- **Goal:** the three challenge definitions + checks (ARCHITECTURE §8), Challenge mode UI (instructions, check button, result feedback, reset challenge), reference/current toggle, ground target marker, light-sweep play/pause with reduced-motion handling.
+- **Allowed:** `src/domain/challenges*`, `src/graphics/**`, `src/ui/**`, `e2e/**`.
+- **Acceptance:** unit tests for each check (pass/fail at tolerance boundaries, wraparound); reference toggle never mutates current state; manual light input stops the sweep; Playwright: complete `matchLight` via controls.
+
+### T5b — Full gesture mode (only if gate passed)
+
+- **Goal:** integrate gesture into the studio: enable toggle, permission flow, small preview, state indicator text + marker change, calibration step, short skippable practice, arbitration, fallback suggestion after repeated loss/accidental engages.
+- **Allowed:** `src/input/gesture/**`, `src/ui/**` (gesture panel), `src/domain/**` (gesture status/commands per contract), `src/app/**`.
+- **Acceptance:** all user-facing states reachable and labelled; denied/no camera handled; disabling stops tracks; conventional input cancels engagement; unit tests for arbitration; manual real-camera test recorded.
+
+### T7 — Tutor
+
+- **Goal:** learner model (BKT), attempt log, hint ladder, adaptive tolerance, next-challenge recommendation, misconception rules (at least the 3 in PROJECT_CONTEXT I2), persistence + "forget me", tutor panel UI.
+- **Allowed:** `src/tutor/**`, `src/ui/**` (tutor panel), `src/app/**`, `src/domain/**` (tutor commands only).
+- **Acceptance:** unit tests: BKT update maths against hand-computed values; each misconception rule fires on a scripted log and not on a control log; tolerance tightening thresholds; persistence round-trip and clear. UI shows why a hint/recommendation appeared.
+
+### T8 — Frustration help, onboarding, a11y, perf, offline → freeze
+
+- **Goal:** I3 per ARCHITECTURE §9; short dismissible orientation; accessibility pass (focus order, labels, contrast, zoom 200%, reduced motion); performance pass (FPS readout in dev, shadow-map/DPR tuning); verify an offline launch from the production build.
+- **Acceptance:** frustration triggers unit-tested with a fake clock; offline check and FPS numbers recorded for both machines; no console errors in the Playwright journeys.
+
+### T9 — Evaluation kit + report/demo docs (Claude)
+
+Usability script, consent text, task sheet, results template, report outline with CLO traceability, attribution list, demo script.
