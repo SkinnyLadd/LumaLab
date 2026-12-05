@@ -17,7 +17,8 @@ Delegation: Claude dispatches implementation tickets to Codex through the Codex 
 | T6  | Challenges, reference preview, resets, light sweep                    | 3   | T3                          |
 | T5b | Full gesture mode (only if gate passed)                               | 3   | T3, T5a                     |
 | T7  | Tutor: learner model, hints, adaptive tolerance, misconceptions       | 4   | T6                          |
-| T8  | Frustration-aware help, onboarding, a11y, perf, offline pass → freeze | 4   | T7                          |
+| T8a | Frustration-aware help, a11y, perf, offline                          | 4   | T7                          |
+| T8b | Onboarding + UI/UX refinement → freeze                                | 4   | T8a                         |
 | T9  | Evaluation kit + report/demo docs (Claude)                            | 4–5 | T6                          |
 
 ---
@@ -82,10 +83,17 @@ Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESL
 - **Allowed:** `src/tutor/**`, `src/domain/**` (tutor slice, `tutorForget`/`tutorLoad`, `checkChallenge` tolerance + tutor update), `src/ui/**`, `src/app/**`, `src/styles/**`, `e2e/**`.
 - **Acceptance:** unit tests: BKT update maths against hand-computed values; each misconception rule fires on a scripted log and not on a control log; tolerance tightening thresholds; hint ladder levels; recommendation choice; persistence round-trip, corrupt data and clear. UI shows why a hint, misconception or recommendation appeared. Playwright: complete Reproduce the surface via the controls; a failed check shows a level 0 hint and a second failure shows level 1.
 
-### T8 — Frustration help, onboarding, a11y, perf, offline → freeze
+### T8a — Frustration-aware help, accessibility, performance, offline
 
-- **Goal:** I3 per ARCHITECTURE §9; short dismissible orientation; **UI/UX refinement pass**, deferred until T4, T6 and T7 have added their panels so the team can design the whole layout once; accessibility pass (focus order, labels, contrast, zoom 200%, reduced motion); performance pass (FPS readout in dev, shadow-map/DPR tuning); verify an offline launch from the production build.
-- **Acceptance:** frustration triggers unit-tested with a fake clock; offline check and FPS numbers recorded for both machines; no console errors in the Playwright journeys.
+- **Goal:** I3 per ARCHITECTURE §9, using behaviour signals only: ≥3 failed checks within 60 s, ≥3 resets within 60 s, or 45 s idle in a challenge. The help offer is dismissible, has a cooldown and states why it appeared. Also an accessibility pass (focus order, labels, contrast, 200% zoom, reduced motion), a performance pass (dev-only FPS readout, shadow-map and DPR tuning, and the bundle-size warning) and an offline check of the production build.
+- **Allowed:** `src/tutor/**`, `src/domain/**` (frustration signals and help-offer state/commands only), `src/ui/**`, `src/app/**`, `src/graphics/**` (performance only), `src/styles/**`, `vite.config.ts` (chunking only), `e2e/**`.
+- **Acceptance:** frustration triggers unit-tested with a fake clock (each trigger, the cooldown and dismissal); Playwright covers the help offer and an offline reload; no console errors; accessibility fixes listed; FPS numbers recorded for the T480 by a human.
+
+### T8b — Onboarding + UI/UX refinement (after the team picks its design tooling)
+
+- **Goal:** a short, dismissible orientation and a whole-layout UI/UX pass over the finished panels. The team chooses the design direction and tools first.
+
+**Feature freeze** after T8b.
 
 ### T9 — Evaluation kit + report/demo docs (Claude)
 
