@@ -30,7 +30,7 @@ const cube = plotPosition(SCENE_OBJECTS.cube.centre, OBJECT_SCALE);
 const knot = plotPosition(SCENE_OBJECTS.torusKnot.centre, OBJECT_SCALE);
 const cubeSize = SCENE_OBJECTS.cube.edge * OBJECT_SCALE;
 
-export function LightingPlot({ store }: { store: StudioStore }) {
+export function LightingPlot({ store, guided }: { store: StudioStore; guided?: boolean }) {
   const light = useStudio((state) => state.light);
   const disabled = useStudio((state) => state.referencePreview);
   const activePointer = useRef<number | null>(null);
@@ -73,7 +73,7 @@ export function LightingPlot({ store }: { store: StudioStore }) {
   }
 
   return (
-    <div className="lighting-plot">
+    <div className="lighting-plot" data-cued={guided || undefined}>
       <div
         className="plot-slider"
         role="slider"

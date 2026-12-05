@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { StudioState } from '../domain/state';
 import { useStudio } from '../store/useStudio';
+import { selectCueLabel } from './cueLabel';
 import { formatLightValue } from './formatLightValue';
 import { objectName } from './objectNames';
 
@@ -12,6 +13,7 @@ export function StudioStatus() {
   const light = useStudio(selectLight);
   const selectedId = useStudio(selectObjectId);
   const playing = useStudio(selectPlaying);
+  const cue = useStudio(selectCueLabel);
   const [announced, setAnnounced] = useState({ light, selectedId });
 
   useEffect(() => {
@@ -21,11 +23,17 @@ export function StudioStatus() {
 
   const { azimuthDeg, elevationDeg, intensity } = announced.light;
   return (
-    <p className="studio-status" aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
-      Selection {objectName(announced.selectedId)}. Azimuth{' '}
-      {formatLightValue('azimuthDeg', azimuthDeg)}
-      °, elevation {formatLightValue('elevationDeg', elevationDeg)}°, intensity{' '}
-      {formatLightValue('intensity', intensity)}×.
-    </p>
+    <div className="studio-status" aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
+      <p aria-atomic="true">
+        Selection {objectName(announced.selectedId)}. Azimuth{' '}
+        {formatLightValue('azimuthDeg', azimuthDeg)}
+        °, elevation {formatLightValue('elevationDeg', elevationDeg)}°, intensity{' '}
+        {formatLightValue('intensity', intensity)}×.
+      </p>
+      {/* This separate live-region child changes only when the cue text does. */}
+      <span className="sr-only" aria-atomic="true">
+        {cue}
+      </span>
+    </div>
   );
 }
