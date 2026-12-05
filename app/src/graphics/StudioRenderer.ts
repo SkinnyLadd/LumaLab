@@ -29,6 +29,7 @@ interface RendererOptions {
   onPick(id: ObjectId | null): void;
   onSweepTick(azimuthDeg: number): void;
   onError(error: RendererError): void;
+  onFrameRate?(fps: number | null): void;
 }
 
 type ActiveStudio = ReturnType<typeof createStudioScene> & {
@@ -48,6 +49,7 @@ export class StudioRenderer {
   private studio: ActiveStudio | undefined;
   private state: StudioState | undefined;
   private frame: number | undefined;
+  private frameSample: { startedAt: number; frames: number } | undefined;
   private lastSweepTick = -Infinity;
   private displayedLight: LightState | undefined;
   private press: { id: number; x: number; y: number } | undefined;
@@ -93,6 +95,7 @@ export class StudioRenderer {
     const groundTarget = createGroundTarget();
     sceneParts.scene.add(groundTarget);
     this.studio = { ...sceneParts, groundTarget, renderer, camera, controls, observer, listeners };
+    controls.addEventListener('change', this.requestDraw);
     const { signal } = listeners;
     canvas.addEventListener('pointerdown', this.onPointerDown, { signal });
     canvas.addEventListener('pointermove', this.onPointerMove, { signal });
@@ -103,7 +106,6 @@ export class StudioRenderer {
 
     observer.observe(canvas);
     this.resize();
-    this.frame = requestAnimationFrame(this.draw);
   }
 
   update(state: StudioState): void {
@@ -130,7 +132,7 @@ export class StudioRenderer {
     if (state.light.type !== (previous?.light.type ?? INITIAL_STUDIO_STATE.light.type)) {
       studio.light = replaceMainLight(studio.scene, studio.light, state.light.type);
     }
-    this.positionLight(studio, state, azimuthDeg);
+    let changed = this.positionLight(studio, state, azimuthDeg);
 
     for (const { id } of Object.values(SCENE_OBJECTS)) {
       const surface = state.surfaces[id];
@@ -138,6 +140,7 @@ export class StudioRenderer {
       if (surface.shading !== before.shading || surface.finish !== before.finish) {
         const { mesh, colour } = studio.objects[id];
         applySurface(mesh, surface, colour, studio.lightUniform);
+        changed = true;
       }
     }
 
@@ -146,10 +149,15 @@ export class StudioRenderer {
       if (previous?.selectedObjectId)
         studio.objects[previous.selectedObjectId].outline.visible = false;
       if (selected) studio.objects[selected].outline.visible = true;
+      changed = true;
     }
     if (previous && previous.viewResetToken !== state.viewResetToken) studio.controls.reset();
-    studio.groundTarget.visible =
-      state.mode === 'challenge' && state.challengeId === 'shadowTarget';
+    const showTarget = state.mode === 'challenge' && state.challengeId === 'shadowTarget';
+    if (showTarget !== studio.groundTarget.visible) {
+      studio.groundTarget.visible = showTarget;
+      changed = true;
+    }
+    if (changed || sweeping || !previous) this.requestDraw();
   }
 
   dispose(): void {
@@ -163,6 +171,7 @@ export class StudioRenderer {
 
     studio.listeners.abort();
     studio.observer.disconnect();
+    studio.controls.removeEventListener('change', this.requestDraw);
     studio.controls.dispose();
     const geometries = new Set<BufferGeometry>();
     const materials = new Set<Material>();
@@ -179,12 +188,12 @@ export class StudioRenderer {
     studio.scene.clear();
   }
 
-  private positionLight(studio: ActiveStudio, { light }: StudioState, azimuthDeg: number): void {
+  private positionLight(studio: ActiveStudio, { light }: StudioState, azimuthDeg: number): boolean {
     const previous = this.displayedLight;
     const typeChanged = light.type !== previous?.type;
     const moved =
       azimuthDeg !== previous?.azimuthDeg || light.elevationDeg !== previous.elevationDeg;
-    if (!moved && !typeChanged && light.intensity === previous.intensity) return;
+    if (!moved && !typeChanged && light.intensity === previous.intensity) return false;
 
     this.displayedLight = { ...light, azimuthDeg };
     const values = lightUniformValues(this.displayedLight);
@@ -201,14 +210,19 @@ export class StudioRenderer {
     uniform.type = values.type;
     uniform.intensity = values.intensity;
     studio.light.intensity = values.intensity;
+    return true;
   }
+
+  private readonly requestDraw = (): void => {
+    if (this.studio && this.frame === undefined) this.frame = requestAnimationFrame(this.draw);
+  };
 
   private readonly draw = (now: number): void => {
     this.frame = undefined;
     const { studio, state } = this;
-    if (!studio) return;
-    const sweep = state?.sweep;
-    if (state && sweep?.playing && sweep.startedAt !== null) {
+    if (!studio || !state) return;
+    const { sweep } = state;
+    if (sweep.playing && sweep.startedAt !== null) {
       const elapsedSeconds = (now - sweep.startedAt) / 1000;
       const azimuth = normaliseAzimuth(sweep.startAzimuthDeg + SWEEP_DEG_PER_SEC * elapsedSeconds);
       this.positionLight(studio, state, azimuth);
@@ -220,9 +234,32 @@ export class StudioRenderer {
 
     // The callback can synchronously update state or dispose the renderer.
     if (!this.studio) return;
-    if (state) studio.renderer.render(studio.scene, studio.camera);
-    if (this.studio) this.frame = requestAnimationFrame(this.draw);
+    studio.renderer.render(studio.scene, studio.camera);
+    const playing = this.state?.sweep.playing ?? false;
+    if (playing) this.requestDraw();
+    this.reportFrameRate(now, playing);
   };
+
+  private reportFrameRate(now: number, playing: boolean): void {
+    const report = this.options.onFrameRate;
+    if (!report) return;
+    if (!playing) {
+      this.frameSample = undefined;
+      report(null);
+      return;
+    }
+    const sample = this.frameSample;
+    if (!sample) {
+      this.frameSample = { startedAt: now, frames: 0 };
+      return;
+    }
+    sample.frames++;
+    const elapsed = now - sample.startedAt;
+    if (elapsed >= 500) {
+      report(Math.round((sample.frames * 1000) / elapsed));
+      this.frameSample = { startedAt: now, frames: 0 };
+    }
+  }
 
   private readonly resize = (): void => {
     const studio = this.studio;
@@ -232,6 +269,7 @@ export class StudioRenderer {
     studio.camera.updateProjectionMatrix();
     studio.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     studio.renderer.setSize(width, height, false);
+    this.requestDraw();
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
