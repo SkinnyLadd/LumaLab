@@ -6,6 +6,7 @@ fileGroups:
   sources:
     - 'src/**/*'
     - 'index.html'
+    - 'studio/**/*'
     - 'public/**/*'
     - '!public/mediapipe/wasm/**/*'
   configs:
