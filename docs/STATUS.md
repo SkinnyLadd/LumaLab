@@ -279,7 +279,7 @@ Notes:
 
 ## Gate results
 
-- Vertical-slice gate (Day 2): an informal check by Ahsan worked. The unassisted teammate run is pending in issue #5.
+- Vertical-slice gate: Ahsan reported "T3 is all good" on 2026-12-06 and closed it in issue #5. No separate unassisted run by an unfamiliar teammate was recorded.
 - Gesture gate (Day 2): **T480** averaged about 15 FPS, below the gate's more than 30 FPS criterion. Ahsan judged it smooth enough. Trial counts were not reported. **Legion** is pending. A G1 decision is open (see the T5a section).
 
 ## T5a gesture gate
