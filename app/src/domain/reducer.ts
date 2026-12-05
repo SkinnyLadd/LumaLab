@@ -1,5 +1,6 @@
 import { toleranceFor } from '../tutor/adaptation';
 import { recordAttempt } from '../tutor/attempts';
+import { cueBoundaryFor } from '../tutor/cues';
 import { dismissHelp, evaluateHelp, recordReset } from '../tutor/help';
 import { INITIAL_TUTOR_STATE, loadMastery } from '../tutor/learnerModel';
 import { CHALLENGES, CHALLENGE_SETUPS } from './challenges';
@@ -144,7 +145,13 @@ function reduceStudio(state: StudioState, command: Command, now: number): Studio
         referencePreview: false,
         challengeResult: null,
         sweep: stopSweep(state.sweep),
-        tutor: { ...state.tutor, helpOffer: null, solved: false, revealedCorrection: null },
+        tutor: {
+          ...state.tutor,
+          cueBoundary: cueBoundaryFor(state.tutor, command.challengeId),
+          helpOffer: null,
+          solved: false,
+          revealedCorrection: null,
+        },
       };
     }
     case 'setReferencePreview': {
@@ -177,6 +184,7 @@ function reduceStudio(state: StudioState, command: Command, now: number): Studio
         challengeResult: null,
         tutor: {
           ...state.tutor,
+          cueBoundary: cueBoundaryFor(state.tutor, state.challengeId),
           resets: recordReset(state.tutor.resets, now),
           solved: false,
           revealedCorrection: null,

@@ -36,4 +36,5 @@ export interface TutorState {
   helpCooldownUntil: number;
   solved: boolean;
   revealedCorrection: { challengeId: ChallengeId; text: string } | null;
+  cueBoundary: { attempt: Attempt | undefined; helpOffer: TutorState['helpOffer'] } | null;
 }
