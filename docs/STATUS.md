@@ -14,7 +14,7 @@ Only observed facts. Update in every PR.
 - **T4 Shading models, finishes and light types: merged in PR #6** (reviewed by Claude: `app:check` 124/124 and `app:e2e` 4/4 re-run with the moon cache off; SwiftShader screenshots inspected).
 - **T6 Challenges, reference preview, resets and sweep: merged in PR #7** (reviewed by Claude: `app:check` 154/154 and `app:e2e` 7/7 re-run with the cache off after merging T4 in; merged-build screenshots checked).
 - **T7 Adaptive tutor and T6 follow-up: merged in PR #8** (reviewed by Claude: `app:check` 185/185 and `app:e2e` 8/8 re-run with the moon cache off; BKT values in the screenshots checked by hand). The tutor tracks mastery, escalates hints, adapts light tolerances, flags three attempt patterns, and recommends the next challenge. Reproduce the surface is playable from the picker.
-- **T8a Frustration-aware help, accessibility, performance and offline: implemented and verified in the worktree.** Next is T8b for onboarding and UI/UX refinement before feature freeze. T5b waits for the Legion result and the team's G1 decision.
+- **T8a Frustration-aware help, accessibility, performance and offline: merged in PR #9** (reviewed by Claude: `app:check` 218/218 and `app:e2e` 10/10 re-run with the moon cache off. The first re-run failed lint only because Codex had left a stray build copy in the ignored `app/e2e/test-results/`; it passed after that copy was deleted). Next is T8b for onboarding and UI/UX refinement before feature freeze. T5b waits for the Legion result and the team's G1 decision.
 
 ## T8a
 
