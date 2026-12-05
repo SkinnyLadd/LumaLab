@@ -31,7 +31,7 @@ export function SurfaceControls({ dispatch }: { dispatch: (command: Command) => 
       disabled={showingReference}
       aria-describedby={showingReference ? 'surface-preview-description' : undefined}
     >
-      <legend>Surface</legend>
+      <legend className="sr-only">Surface</legend>
       {showingReference && (
         <p id="surface-preview-description" className="panel-note">
           Showing the reference. Switch back to Current to edit.
@@ -45,7 +45,7 @@ export function SurfaceControls({ dispatch }: { dispatch: (command: Command) => 
         <>
           <fieldset>
             <legend>Shading</legend>
-            <div className="surface-options">
+            <div className="segments">
               {SHADING_CHOICES.map(({ value, label, description }) => (
                 <label className="object-option" key={value}>
                   <input
@@ -58,7 +58,7 @@ export function SurfaceControls({ dispatch }: { dispatch: (command: Command) => 
                     onChange={() => dispatch({ type: 'setShading', id, shading: value })}
                   />
                   <span id={`${groupId}-${value}`}>{label}</span>
-                  <span id={`${groupId}-${value}-description`} className="surface-description">
+                  <span id={`${groupId}-${value}-description`} className="sr-only">
                     {description}
                   </span>
                 </label>
@@ -67,7 +67,7 @@ export function SurfaceControls({ dispatch }: { dispatch: (command: Command) => 
           </fieldset>
           <fieldset>
             <legend>Finish</legend>
-            <div className="surface-options">
+            <div className="segments">
               {FINISH_CHOICES.map(({ value, label, description }) => (
                 <label className="object-option" key={value}>
                   <input
@@ -80,7 +80,7 @@ export function SurfaceControls({ dispatch }: { dispatch: (command: Command) => 
                     onChange={() => dispatch({ type: 'setFinish', id, finish: value })}
                   />
                   <span id={`${groupId}-${value}`}>{label}</span>
-                  <span id={`${groupId}-${value}-description`} className="surface-description">
+                  <span id={`${groupId}-${value}-description`} className="sr-only">
                     {description}
                   </span>
                 </label>

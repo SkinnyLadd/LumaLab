@@ -82,16 +82,16 @@ describe('T4 studio controls', () => {
     const { store, dispatch } = renderControls();
     const group = within(screen.getByRole('group', { name: 'Light type' }));
     expect(group.getByRole('radio', { name: 'Spot' })).toBeChecked();
-    for (const label of ['Point', 'Directional', 'Spot']) {
+    for (const label of ['Point', 'Sun', 'Spot']) {
       const radio = group.getByRole('radio', { name: label });
       fireEvent.click(radio);
       expect(dispatch).toHaveBeenLastCalledWith({
         type: 'setLightType',
-        lightType: label.toLowerCase(),
+        lightType: label === 'Sun' ? 'directional' : label.toLowerCase(),
       });
       expect(radio).toBeChecked();
     }
     act(() => store.dispatch({ type: 'setLightType', lightType: 'directional' }));
-    expect(group.getByRole('radio', { name: 'Directional' })).toBeChecked();
+    expect(group.getByRole('radio', { name: 'Sun' })).toBeChecked();
   });
 });

@@ -8,7 +8,7 @@ test('production build loads without console errors', async ({ page }) => {
   page.on('pageerror', (err) => errors.push(err.message));
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'LumaLab' })).toBeAttached();
+  await expect(page.getByRole('heading', { level: 1, name: 'LumaLab.' })).toBeAttached();
   const canvas = page.locator('canvas');
   if (
     await canvas.evaluate(

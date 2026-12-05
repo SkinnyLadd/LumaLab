@@ -13,11 +13,14 @@ import { LightControls } from '../ui/LightControls';
 import { LightTypeControls } from '../ui/LightTypeControls';
 import { ModeSwitch } from '../ui/ModeSwitch';
 import { ObjectSelection, ViewportSelection } from '../ui/ObjectSelection';
-import { Shortcuts } from '../ui/Shortcuts';
+import { Onboarding } from '../ui/Onboarding';
+import { ProgressDisclosure } from '../ui/ProgressDisclosure';
 import { StudioStatus } from '../ui/StudioStatus';
 import { SurfaceControls } from '../ui/SurfaceControls';
 import { SweepControl } from '../ui/SweepControl';
-import { TutorPanel } from '../ui/TutorPanel';
+import '@fontsource-variable/lexend';
+import '@fontsource-variable/atkinson-hyperlegible-next';
+import '../styles/tokens.css';
 import { bindTutorProfile, forgetTutorProfile } from './tutorProfile';
 import '../styles/studio.css';
 
@@ -82,11 +85,19 @@ export function App() {
   const error = typeof rendererState === 'object' ? rendererState : null;
   return (
     <StudioStoreContext.Provider value={store}>
-      <main className="studio">
+      <div className="studio">
         <header className="studio-header">
-          <h1>LumaLab</h1>
+          <h1>LumaLab.</h1>
+          <ModeSwitch dispatch={store.dispatch} />
+          <div className="header-actions">
+            <ProgressDisclosure
+              dispatch={store.dispatch}
+              onForget={() => forgetTutorProfile(store, getProfileStorage)}
+            />
+            <Onboarding />
+          </div>
         </header>
-        <div className="studio-layout">
+        <main className="studio-layout">
           <figure className="studio-figure">
             <div className="viewport-frame">
               <canvas
@@ -111,38 +122,35 @@ export function App() {
                   {fps === null ? 'Renderer idle' : `${fps} FPS`}
                 </span>
               )}
+              <div className="viewport-toolbar">
+                <ViewportSelection />
+                <button
+                  className="reset-view"
+                  type="button"
+                  onClick={() => store.dispatch({ type: 'resetView' })}
+                >
+                  Reset view
+                </button>
+              </div>
             </div>
-            <ViewportSelection />
-          </figure>
-          <section className="studio-panel studio-controls" aria-labelledby="controls-title">
-            <h2 id="controls-title">Studio controls</h2>
-            <ModeSwitch dispatch={store.dispatch} />
             <ChallengePanel dispatch={store.dispatch} />
-            <ObjectSelection dispatch={store.dispatch} />
-            <LightControls store={store} />
-            <SweepControl store={store} />
-            <LightTypeControls dispatch={store.dispatch} />
-            <SurfaceControls dispatch={store.dispatch} />
-            <button
-              className="reset-view"
-              type="button"
-              aria-describedby="reset-view-description"
-              onClick={() => store.dispatch({ type: 'resetView' })}
-            >
-              Reset view
-            </button>
-            <p id="reset-view-description" className="panel-note">
-              Restore the camera’s starting view.
-            </p>
-            <Shortcuts />
-          </section>
-          <TutorPanel
-            dispatch={store.dispatch}
-            onForget={() => forgetTutorProfile(store, getProfileStorage)}
-          />
-          <StudioStatus />
-        </div>
-      </main>
+          </figure>
+          <aside className="studio-controls" aria-label="Controls">
+            <section className="studio-panel" aria-labelledby="light-title">
+              <h2 id="light-title">Light</h2>
+              <LightControls store={store} />
+              <LightTypeControls dispatch={store.dispatch} />
+              <SweepControl store={store} />
+            </section>
+            <section className="studio-panel" aria-labelledby="surface-title">
+              <h2 id="surface-title">Surface</h2>
+              <ObjectSelection dispatch={store.dispatch} />
+              <SurfaceControls dispatch={store.dispatch} />
+            </section>
+          </aside>
+        </main>
+        <StudioStatus />
+      </div>
     </StudioStoreContext.Provider>
   );
 }

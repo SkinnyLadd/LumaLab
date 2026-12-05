@@ -15,6 +15,35 @@ Only observed facts. Update in every PR.
 - **T6 Challenges, reference preview, resets and sweep: merged in PR #7** (reviewed by Claude: `app:check` 154/154 and `app:e2e` 7/7 re-run with the cache off after merging T4 in; merged-build screenshots checked).
 - **T7 Adaptive tutor and T6 follow-up: merged in PR #8** (reviewed by Claude: `app:check` 185/185 and `app:e2e` 8/8 re-run with the moon cache off; BKT values in the screenshots checked by hand). The tutor tracks mastery, escalates hints, adapts light tolerances, flags three attempt patterns, and recommends the next challenge. Reproduce the surface is playable from the picker.
 - **T8a Frustration-aware help, accessibility, performance and offline: merged in PR #9** (reviewed by Claude: `app:check` 218/218 and `app:e2e` 10/10 re-run with the moon cache off. The first re-run failed lint only because Codex had left a stray build copy in the ignored `app/e2e/test-results/`; it passed after that copy was deleted). Next is T8b for onboarding and UI/UX refinement before feature freeze. T5b waits for the Legion result and the team's G1 decision.
+- **T8b Redesign (direction E) and onboarding implemented on `feat/t8b-redesign`.** `app:check` passed 226/226 Vitest tests and `app:e2e` passed 11/11 Chromium journeys. Review is pending.
+
+## T8b
+
+The studio uses direction E tokens and bundles Lexend and Atkinson Hyperlegible Next from the installed OFL packages. The 3D scene holds the selection label, camera reset and challenge glass bar. Light and Surface controls share the right column and stack below the scene at narrow widths. Progress opens the tutor details, and the first-visit Guide can be dismissed and reopened. Guide includes the keyboard shortcuts, and Explore retains the sweep.
+
+The lighting plot projects the scene onto the X/Z plane with Front at the bottom. A tap, drag or key adjusts the same azimuth as the renderer. Height and Brightness use native vertical ranges with step buttons. Reference preview locks light and surface edits while keeping selection and camera reset available. The renderer changes are limited to set, object, lamp and fill values. The shadow target retains its existing mint colour in `createGroundTarget.ts`, which is outside the ticket's allowed renderer files.
+
+| Command | Observed result |
+| --- | --- |
+| `moon run app:check` | All seven tasks passed. Vitest passed 226/226 across 25 files. Lint, format, typecheck and production build passed. |
+| `moon run app:e2e` | 11/11 Chromium journeys passed, including the Guide and Progress journey, reference locks, keyboard focus recovery and the blocked off-origin reload. The offline test observed requests for both bundled fonts on reload and zero off-origin requests or console/page errors. |
+| Pinned Node 26.14.0 with Playwright Chromium and SwiftShader | Captured the scene and layout screenshots. At 1440 CSS px, 320 CSS px and actual 200% tab zoom with an effective width of 320 CSS px, the document width matched the viewport. The 17 tab stops after the mode group in the 320 px Challenge view showed a solid 2 px focus outline. Zero console or page errors were collected. |
+| `git diff --check` | Passed. |
+
+The screenshots are under `app/e2e/test-results/t8b/`. `studio-1440.png` shows the selected sphere, lower-right plot lamp and the Challenge feedback inside the scene frame. `studio-320.png` and `studio-200-percent.png` show the controls stacked with the plot and both faders side by side. `guide.png`, `progress.png` and `progress-actions.png` show the Guide and the tutor disclosure. The matched 1038 × 740 canvas captures `scene-before.png` and `scene-after.png` show the floor changing from cool grey to a darker warm pool, with the ground shadow and object silhouettes still visible. The selected-sphere captures show faceting in Flat, an angular highlight in Gouraud, a rounder highlight in Phong and a smaller highlight in PBR.
+
+Contrast ratios use relative luminance and alpha compositing against the named background. The glass measurement uses the set colour behind the glass.
+
+| Pair | Ratio |
+| --- | ---: |
+| Text on page / set | 15.86:1 / 14.71:1 |
+| Secondary text on page / glass | 9.42:1 / 9.34:1 |
+| Muted text on page / glass | 5.53:1 / 5.49:1 |
+| Sun / cue on page | 11.39:1 / 9.48:1 |
+| Plot ring on page | 4.34:1 |
+| Hairline / control outlines on page | 1.33:1 / 1.52–2.03:1 |
+
+`moon run app:dev -- --port 4192` and one shell invocation that appended `moon run app:check` after formatting returned `app::missing_home_dir` and “Unable to determine your home directory.” The baseline used pinned Node and Vite directly, and the plain Moon commands passed. A WMI process lookup returned access denied during preview cleanup. That preview was stopped using the PID reported by Vite. Hardware GPU, real touch and pen, webcam, headed and other browsers, and screen reader speech remain unverified. Codex implemented and tested T8b.
 
 ## T8a
 

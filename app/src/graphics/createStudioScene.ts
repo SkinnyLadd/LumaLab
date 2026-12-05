@@ -21,22 +21,22 @@ import { FILL } from './shading/lightParameters';
 import { createMainLight } from './shading/mainLight';
 import { createMainLightUniform, createSurfaceMaterial } from './shading/surfaceMaterial';
 
-const OBJECT_COLOURS = { sphere: 0x72bcbc, cube: 0xd1a97e, torusKnot: 0xba9bc8 };
+const OBJECT_COLOURS = { sphere: 0x5fa8a3, cube: 0xc9a27a, torusKnot: 0xa990b8 };
 
 export function createStudioScene() {
   const scene = new Scene();
-  scene.background = new Color(0x232830);
+  scene.background = new Color(0x1d1f23);
 
   // The ground starts at the disc's edge so both surfaces can sit at y = 0
   // and receive shadows without overlapping coplanar triangles.
   const radialSegments = 96;
   const platform = new Mesh(
     new CircleGeometry(PLATFORM.radius, radialSegments),
-    new MeshStandardMaterial({ color: 0xa2abb7 }),
+    new MeshStandardMaterial({ color: 0x777064 }),
   );
   const ground = new Mesh(
     new RingGeometry(PLATFORM.radius, 60, radialSegments),
-    new MeshStandardMaterial({ color: 0x424b57 }),
+    new MeshStandardMaterial({ color: 0x343438 }),
   );
   for (const surface of [platform, ground]) {
     surface.rotation.x = -Math.PI / 2;
@@ -46,7 +46,7 @@ export function createStudioScene() {
   }
 
   const lightUniform = createMainLightUniform(INITIAL_STUDIO_STATE.light);
-  const outlineMaterial = new MeshBasicMaterial({ color: 0xffbd5d, side: BackSide });
+  const outlineMaterial = new MeshBasicMaterial({ color: 0xffc56b, side: BackSide });
   function makeObject(id: ObjectId, geometry: BufferGeometry) {
     const colour = new Color(OBJECT_COLOURS[id]);
     const material = createSurfaceMaterial(INITIAL_STUDIO_STATE.surfaces[id], colour, lightUniform);
@@ -81,7 +81,7 @@ export function createStudioScene() {
   const light = createMainLight(scene, INITIAL_STUDIO_STATE.light.type);
   const marker = new Mesh(
     new SphereGeometry(0.14, 16, 12),
-    new MeshBasicMaterial({ color: 0xffffa4 }),
+    new MeshBasicMaterial({ color: 0xfff3d6 }),
   );
   marker.name = 'lightMarker';
   const markerArrow = new Mesh(new ConeGeometry(0.09, 0.22, 12), marker.material);

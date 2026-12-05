@@ -13,7 +13,7 @@ export function ObjectSelection({ dispatch }: { dispatch: (command: Command) => 
   return (
     <fieldset>
       <legend>Object selection</legend>
-      <div className="object-options">
+      <div className="segments">
         {OBJECT_CHOICES.map((id) => (
           <label className="object-option" key={id ?? 'none'}>
             <input
@@ -33,11 +33,8 @@ export function ObjectSelection({ dispatch }: { dispatch: (command: Command) => 
 export function ViewportSelection() {
   const selectedId = useStudio(selectObjectId);
   return (
-    <figcaption className="viewport-caption">
-      <span>
-        Selection <strong>{objectName(selectedId)}</strong>
-      </span>
-      <span>Drag to orbit · Scroll to zoom</span>
-    </figcaption>
+    <p className="viewport-selection">
+      Selected: <strong>{objectName(selectedId)}</strong>
+    </p>
   );
 }

@@ -8,9 +8,9 @@ export function ModeSwitch({ dispatch }: { dispatch: (command: Command) => void 
   const mode = useStudio(selectMode);
 
   return (
-    <fieldset>
-      <legend>Mode</legend>
-      <div className="object-options">
+    <fieldset className="mode-switch">
+      <legend className="sr-only">Mode</legend>
+      <div className="segments">
         <label className="object-option">
           <input
             type="radio"

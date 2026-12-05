@@ -10,6 +10,7 @@ test('changes the sphere surface and main light without graphics errors', async 
   page.on('pageerror', (error) => errors.push(error.message));
 
   await page.goto('/');
+  await page.getByRole('button', { name: 'Start exploring' }).click();
   const canvas = page.getByRole('img', { name: /lit by a movable light/ });
   await expect(canvas).toBeVisible();
   await expect.poll(async () => Number(await canvas.getAttribute('width'))).toBeGreaterThan(300);
@@ -21,7 +22,7 @@ test('changes the sphere surface and main light without graphics errors', async 
   const surface = page.getByRole('group', { name: 'Surface', exact: true });
   await expect(surface.getByText('Select an object to change its surface')).toBeVisible();
   await page.getByRole('radio', { name: 'Sphere', exact: true }).check();
-  await expect(page.getByRole('figure')).toContainText('Selection Sphere');
+  await expect(page.getByRole('figure')).toContainText('Selected: Sphere');
   await expect(surface.getByRole('radio', { name: 'Phong' })).toBeChecked();
   await expect(surface.getByRole('radio', { name: 'Glossy' })).toBeChecked();
 
@@ -31,7 +32,10 @@ test('changes the sphere surface and main light without graphics errors', async 
   await frame();
   await flat.press('ArrowRight');
   await expect(surface.getByRole('radio', { name: 'Gouraud' })).toBeChecked();
-  await expect(page.getByRole('slider', { name: 'Azimuth' })).toHaveValue('45');
+  await expect(page.getByRole('slider', { name: 'Lamp direction' })).toHaveAttribute(
+    'aria-valuenow',
+    '45',
+  );
   await frame();
   for (const name of ['Phong', 'PBR', 'Matte', 'Glossy']) {
     const option = surface.getByRole('radio', { name });
@@ -41,7 +45,7 @@ test('changes the sphere surface and main light without graphics errors', async 
   }
 
   const light = page.getByRole('group', { name: 'Light type' });
-  for (const name of ['Spot', 'Point', 'Directional', 'Spot']) {
+  for (const name of ['Spot', 'Point', 'Sun', 'Spot']) {
     const option = light.getByRole('radio', { name });
     await option.check();
     await expect(option).toBeChecked();
