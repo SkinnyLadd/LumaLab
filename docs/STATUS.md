@@ -11,7 +11,23 @@ Only observed facts. Update in every PR.
 - **T5a Gesture spike: merged in PR #4** (reviewed by Claude: `app:check` 82/82 and `app:e2e` 2/2 with the cache off). After merging `main` into the branch, the combined suite passed 110/110 in 4 of 5 runs and e2e passed 3/3. In the remaining run, `app:test` exited with code 1 after reporting 34 tests from 6 files, and that failure did not reproduce. The production build contains about 38 MB of unreferenced MediaPipe assets under `dist/mediapipe/`. T5b uses those assets, but they must be removed if G1 is cut.
 - Proposal draft: `docs/proposal/LumaLab_Proposal.docx` (title page + 3 pages, TNR 12, single spacing; page count checked by exporting through MS Word). **Team must rewrite it in their own words before submitting** (brief: >5% GenAI → −5).
 - Gate runs are tracked in issue #5. On the T480, Ahsan reported an average of about 15 FPS on the gesture page, said the tracking felt smooth enough and found nothing else wrong. The Legion run is pending. The UI is functional but plain, so a UI and UX refinement pass is planned.
-- Next: T4 (shading models, finishes, light types) and T6 (challenges, reference preview, sweep controls), in parallel. T5b waits for the Legion result and the team's G1 decision.
+- **T4 Shading models, finishes and light types** is implemented in the `feat/t4-shading` worktree and awaiting review. Vitest passed 124/124 and Chromium passed 4/4. T6 (challenges, reference preview, sweep controls) is the parallel ticket. T5b waits for the Legion result and the team's G1 decision.
+
+## T4
+
+The Surface controls follow the selected object. Flat, Gouraud and Phong use one Blinn–Phong shader with a model uniform. PBR uses three.js standard shading. Matte and Glossy change the highlight parameters or PBR roughness. Spot, Point and Directional use the same domain orbit. The renderer scales spot and point intensity for inverse-square falloff so all three types deliver equal irradiance at the scene centre.
+
+The greybox screenshot showed dim grey objects, a faint sphere highlight and dark platform shadows. With T4's brighter hemisphere fill and teal, tan and lavender surfaces, the objects and highlights are easier to distinguish. At the default view, the 24 × 16 sphere showed planar patches in Flat, an angular glossy highlight in Gouraud, a round highlight in Phong and a smaller highlight in PBR. Matte softened or removed the concentrated highlight in the Phong and PBR captures. Shadows remained visible on the platform with each light type. Spot showed a defined pool of light, Point lit more of the surrounding floor and Directional lit the platform evenly.
+
+All objects cast ground shadows. Flat, Gouraud and Phong omit shadow receiving. The platform, surrounding ground and PBR objects receive shadows. Spot and Directional use 1024² maps and Point uses six 512² faces.
+
+| Command | Observed result |
+| --- | --- |
+| `moon run app:check` | All 7 tasks completed. Vitest passed 124/124 tests across 16 files. The production build emitted Vite's chunk-size warning. |
+| `moon run app:e2e` | 4/4 Chromium tests passed against the production preview. The new journey exercised all models, finishes and light types, checked native radio keyboard navigation, and reported zero console or page errors. |
+| `moon run app:dev` and a Playwright script piped to pinned Node 26.14.0 | Captured the greybox baseline and 14 T4 screenshots. Chromium reported ANGLE/SwiftShader and zero console or page errors. |
+
+Screenshots are local verification artifacts under `app/e2e/test-results/t4/`. The set includes `before.png`, each glossy model and light combination, and matte Phong and PBR with Spot. The screenshots used full headless Chromium on ANGLE/SwiftShader at 1440 × 1000 with zero console or page errors. Hardware-accelerated visuals and GPU performance on the T480 and Legion are unverified. Codex implemented T4 and its tests using three.js 0.187.0.
 
 ## T3
 
