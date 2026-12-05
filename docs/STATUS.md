@@ -11,7 +11,24 @@ Only observed facts. Update in every PR.
 - **T5a Gesture spike: merged in PR #4** (reviewed by Claude: `app:check` 82/82 and `app:e2e` 2/2 with the cache off). After merging `main` into the branch, the combined suite passed 110/110 in 4 of 5 runs and e2e passed 3/3. In the remaining run, `app:test` exited with code 1 after reporting 34 tests from 6 files, and that failure did not reproduce. The production build contains about 38 MB of unreferenced MediaPipe assets under `dist/mediapipe/`. T5b uses those assets, but they must be removed if G1 is cut.
 - Proposal draft: `docs/proposal/LumaLab_Proposal.docx` (title page + 3 pages, TNR 12, single spacing; page count checked by exporting through MS Word). **Team must rewrite it in their own words before submitting** (brief: >5% GenAI → −5).
 - Gate runs are tracked in issue #5. On the T480, Ahsan reported an average of about 15 FPS on the gesture page, said the tracking felt smooth enough and found nothing else wrong. The Legion run is pending. The UI is functional but plain, so a UI and UX refinement pass is planned.
-- Next: T4 (shading models, finishes, light types) and T6 (challenges, reference preview, sweep controls), in parallel. T5b waits for the Legion result and the team's G1 decision.
+- **T6 Challenges, reference preview, resets and sweep: implemented on `feat/t6-challenges` and ready for review.** See the verification below.
+- T4 (shading models, finishes, light types) is in progress in parallel. T5b waits for the Legion result and the team's G1 decision.
+
+## T6
+
+Challenge mode offers Shadow target and Match the reference light. Checks give actionable feedback on the current attempt, and editing a light or surface clears the previous result. Shadow target marks the goal with a ground ring. Current and Reference show two light configurations in the same scene while keeping the current control values. Reference preview locks light editing, including shortcuts. Reset view restores the camera, and Reset challenge restores the challenge setup.
+
+Explore starts the sweep on request, pauses at the latest azimuth reported to the controls, and stops when the user edits the light. Buttons and the shortcuts disclosure support global shortcuts when focused. The readouts and accessible value text show whole degrees and two decimal places for intensity.
+
+| Command | Observed result |
+| --- | --- |
+| `moon run app:check` | All seven tasks passed. Vitest passed 140/140 tests across 14 files. |
+| `moon run app:e2e` | 6/6 passed on the production preview. The new journeys completed both challenges using the sliders, compared Current and Reference, tested both resets, and stopped the sweep with a slider while reduced motion was enabled. The journeys captured zero console or page errors. |
+| `moon run app:e2e` with a temporary capture spec | 7/7 passed, including the capture spec. The browser identified its WebGL driver as ANGLE SwiftShader. The capture reported zero console or page errors. |
+
+The headless Chromium screenshots are in the ignored `app/e2e/test-results/t6-visual/` directory. `shadow-target.png` shows the ring in front of the sphere, with the starting shadow offset to its left. `match-light-current.png` and `match-light-reference.png` show the light highlight and shadows shift across the scene. Both show the current values of 45°, 45°, and 1.00×, and the Reference view dims the disabled controls and explains how to edit again. Headed visuals, hardware GPU behavior, physical-device performance, and screen reader speech are unverified. Vite still reports the existing JavaScript chunk-size warning.
+
+Codex implemented the challenge definitions, UI, renderer marker and tests. The surface check has domain coverage. Its controls and challenge picker integration follow the T4 merge.
 
 ## T3
 

@@ -117,8 +117,8 @@ type Command =
   | { type: 'playSweep' }
   | { type: 'pauseSweep'; azimuthDeg: number }
   | { type: 'resetView' }
-  | { type: 'resetChallenge' };
-// T6 adds { type: 'checkChallenge' } together with the check functions.
+  | { type: 'resetChallenge' }
+  | { type: 'checkChallenge' };
 type InputSource = 'ui' | 'keyboard' | 'gesture' | 'sweep';
 ```
 
@@ -129,7 +129,7 @@ T5 and T7 may add commands (`gesture*`, `tutor*`) in their own tickets, document
 - `setMode { mode: 'challenge', challengeId }`: sets `mode`/`challengeId`, applies that challenge's `start` light and surfaces, clears `challengeResult`, sets `referencePreview` false and stops the sweep. Without `challengeId` it is a no-op.
 - `setMode { mode: 'explore' }`: `challengeId` null, `referencePreview` false, `challengeResult` null; light and surfaces are kept.
 - `setReferencePreview { on: true }` is ignored unless the active challenge has a `reference`.
-- `resetChallenge` is a no-op in explore mode.
+- `resetChallenge` and `checkChallenge` are no-ops in explore mode. In Challenge mode, checking stores the active challenge's result for the current attempt with `DEFAULT_TOLERANCE`.
 
 ### Arbitration rules (reducer-enforced)
 
@@ -139,6 +139,8 @@ T5 and T7 may add commands (`gesture*`, `tutor*`) in their own tickets, document
 4. `resetChallenge` restores that challenge's documented start state (light + surfaces) and clears `challengeResult`; it does not touch the camera. `resetView` only increments `viewResetToken`.
 5. With `prefers-reduced-motion`, `playSweep` is still allowed when explicitly pressed, but never autoplays.
 6. Gesture vs sweep (implemented in T5b): the command that moves `gesture` to `'engaged'` also stops the sweep, so the sweep and the hand never drive the light at the same time.
+7. Light commands with `source: 'sweep'` are ignored while the sweep is stopped. A late tick cannot overwrite a paused azimuth, a manual edit, or a challenge's start state.
+8. A change to any light or surface value in Challenge mode clears `challengeResult`. Preview toggles, object selection and `resetView` keep the result because they leave the attempt intact.
 
 ## 6. Store (`src/store/`)
 
@@ -177,7 +179,7 @@ class StudioRenderer {
 
 ## 8. Challenges (`src/domain/challenges.ts`)
 
-Split across tickets: **T1** owns the setup data (`CHALLENGE_SETUPS`), which the reducer needs for `setMode` and `resetChallenge`. **T6** adds titles, instructions, check functions and the `checkChallenge` command.
+`CHALLENGE_SETUPS` supplies the start states and references. `CHALLENGES` extends those setups with titles, instructions, and checks. The app passes `displayedState(state)` to `renderer.update`. The helper returns the original snapshot when preview is off or unavailable. When preview is on, it returns a drawing snapshot with the reference light and/or reference surfaces applied, leaving the store snapshot untouched.
 
 ```ts
 interface ChallengeSetup {
@@ -218,7 +220,8 @@ Checks (T6):
 - `shadowTarget`: hit = intersection of the ray from the light position through the sphere centre with y = 0 (directional light: along the light direction). Pass if `|hit − target| ≤ target.radius`. The pure helper `shadowPoint(light, objectCentre)` lives in `src/domain/geometry.ts`.
 - `matchLight`: pass if `|angleDiff(az)| ≤ tol.angleDeg`, `|Δel| ≤ tol.angleDeg` and `|Δintensity| ≤ tol.intensity`.
 - `reproduceSurface`: exact match on shading + finish for the named object.
-- Tolerance defaults: angle 10°, intensity 0.15. The tutor (T7) may tighten them to 5° / 0.08 at high mastery.
+- `DEFAULT_TOLERANCE` sets angle to 10°, intensity to 0.15, and `groundRadius` to the target radius of 0.35 m. The shadow check uses the marked ring's radius. The tutor (T7) may tighten the light tolerances to 5° / 0.08 at high mastery.
+- A result describes the current attempt at the time of the check. Light or surface edits and challenge resets clear it.
 
 ## 9. Tutor (`src/tutor/`, T7)
 
