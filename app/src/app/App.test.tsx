@@ -5,6 +5,7 @@ import { INITIAL_STUDIO_STATE } from '../domain/defaults';
 import type { StudioRenderer } from '../graphics/StudioRenderer';
 import * as studioStore from '../store/createStore';
 import { PROFILE_KEY, serializeProfile } from '../tutor/profile';
+import { ONBOARDING_KEY } from '../ui/Onboarding';
 import { App } from './App';
 
 const mockRenderer = vi.hoisted(() => ({
@@ -29,6 +30,7 @@ describe('App studio composition', () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     window.localStorage.clear();
+    window.localStorage.setItem(ONBOARDING_KEY, 'dismissed');
   });
 
   afterEach(() => {
@@ -40,7 +42,7 @@ describe('App studio composition', () => {
   it('mounts on the canvas, wires picks and sweep ticks to the store, and unsubscribes on unmount', () => {
     const createStore = vi.spyOn(studioStore, 'createStore');
     const { unmount } = render(<App />);
-    expect(screen.getByRole('heading', { level: 1, name: 'LumaLab' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'LumaLab.' })).toBeInTheDocument();
     expect(screen.getByText('Preparing studio…')).toBeVisible();
     expect(mockRenderer.mount).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(0));
@@ -119,46 +121,25 @@ describe('App studio composition', () => {
     expect(caption.getByText('None')).toBeVisible();
   });
 
-  it('dispatches slider values and reflects the store’s azimuth wrap and elevation and intensity clamps', () => {
+  it('dispatches fader values and reflects the store’s elevation and intensity clamps', () => {
     const createStore = vi.spyOn(studioStore, 'createStore');
     render(<App />);
     const store = createStore.mock.results[0]?.value as studioStore.StudioStore | undefined;
     if (!store) throw new Error('Expected the studio store');
     const dispatch = vi.spyOn(store, 'dispatch');
-    const azimuth = screen.getByRole('slider', { name: 'Azimuth' });
-    const elevation = screen.getByRole('slider', { name: 'Elevation' });
-    const intensity = screen.getByRole('slider', { name: 'Intensity' });
+    const elevation = screen.getByRole('slider', { name: 'Height' });
+    const intensity = screen.getByRole('slider', { name: 'Brightness' });
 
-    fireEvent.change(azimuth, { target: { value: '359' } });
-    expect(dispatch).toHaveBeenLastCalledWith({
-      type: 'setLightDirection',
-      azimuthDeg: 359,
-      elevationDeg: 45,
-      source: 'ui',
-    });
-    expect(azimuth).toHaveValue('359');
-    expect(screen.getByText('359°')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Increase azimuth by 1°' }));
-    expect(dispatch).toHaveBeenLastCalledWith({
-      type: 'nudgeLight',
-      dAzimuthDeg: 1,
-      dElevationDeg: 0,
-      source: 'ui',
-    });
-    expect(store.getState().light.azimuthDeg).toBe(0);
-    expect(azimuth).toHaveValue('0');
-    expect(screen.getByText('0°')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Decrease azimuth by 1°' }));
-    expect(azimuth).toHaveValue('359');
-
+    expect(elevation).toHaveAttribute('aria-orientation', 'vertical');
+    expect(intensity).toHaveAttribute('aria-orientation', 'vertical');
     fireEvent.change(elevation, { target: { value: '79' } });
     expect(dispatch).toHaveBeenLastCalledWith({
       type: 'setLightDirection',
-      azimuthDeg: 359,
+      azimuthDeg: 45,
       elevationDeg: 79,
       source: 'ui',
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Increase elevation by 5°' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Increase height by 5°' }));
     expect(dispatch).toHaveBeenLastCalledWith({
       type: 'nudgeLight',
       dAzimuthDeg: 0,
@@ -169,7 +150,7 @@ describe('App studio composition', () => {
     expect(elevation).toHaveValue('80');
     expect(screen.getByText('80°')).toBeVisible();
     fireEvent.change(elevation, { target: { value: '11' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Decrease elevation by 5°' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Decrease height by 5°' }));
     expect(elevation).toHaveValue('10');
     expect(screen.getByText('10°')).toBeVisible();
 
@@ -180,7 +161,7 @@ describe('App studio composition', () => {
       intensity: 1.95,
       source: 'ui',
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Increase intensity by 0.1×' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Increase brightness by 0.1×' }));
     expect(dispatch).toHaveBeenLastCalledWith({
       type: 'setIntensity',
       intensity: 2.05,
@@ -190,7 +171,7 @@ describe('App studio composition', () => {
     expect(intensity).toHaveValue('2');
     expect(screen.getByText('2.00×')).toBeVisible();
     fireEvent.change(intensity, { target: { value: '0.05' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Decrease intensity by 0.1×' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Decrease brightness by 0.1×' }));
     expect(intensity).toHaveValue('0');
     expect(screen.getByText('0.00×')).toBeVisible();
   });
@@ -201,11 +182,11 @@ describe('App studio composition', () => {
     const store = createStore.mock.results[0]?.value as studioStore.StudioStore | undefined;
     if (!store) throw new Error('Expected the studio store');
     const dispatch = vi.spyOn(store, 'dispatch');
-    fireEvent.change(screen.getByRole('slider', { name: 'Azimuth' }), { target: { value: '90' } });
-    fireEvent.change(screen.getByRole('slider', { name: 'Elevation' }), {
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Lamp direction' }), { key: 'Home' });
+    fireEvent.change(screen.getByRole('slider', { name: 'Height' }), {
       target: { value: '35' },
     });
-    fireEvent.change(screen.getByRole('slider', { name: 'Intensity' }), {
+    fireEvent.change(screen.getByRole('slider', { name: 'Brightness' }), {
       target: { value: '1.25' },
     });
     const light = store.getState().light;
@@ -214,18 +195,19 @@ describe('App studio composition', () => {
     expect(dispatch).toHaveBeenLastCalledWith({ type: 'resetView' });
     expect(store.getState().viewResetToken).toBe(1);
     expect(store.getState().light).toBe(light);
-    expect(screen.getByText('90°')).toBeVisible();
+    expect(screen.getByText('0°')).toBeVisible();
     expect(screen.getByText('35°')).toBeVisible();
     expect(screen.getByText('1.25×')).toBeVisible();
   });
 
-  it('handles shortcuts on buttons and the shortcuts summary, leaves slider and radio keys alone, and unbinds', () => {
+  it('keeps keys with focused controls, handles shortcuts on buttons, and unbinds', () => {
     const createStore = vi.spyOn(studioStore, 'createStore');
     const { unmount } = render(<App />, { reactStrictMode: true });
     const store = createStore.mock.results[0]?.value as studioStore.StudioStore | undefined;
     if (!store) throw new Error('Expected the studio store');
     const dispatch = vi.spyOn(store, 'dispatch');
-    const slider = screen.getByRole('slider', { name: 'Azimuth' });
+    const slider = screen.getByRole('slider', { name: 'Height' });
+    const plot = screen.getByRole('slider', { name: 'Lamp direction' });
     const radio = screen.getByRole('radio', { name: 'None' });
 
     slider.focus();
@@ -236,6 +218,19 @@ describe('App studio composition', () => {
     expect(fireEvent.keyDown(document.body, { key: 'ArrowRight', shiftKey: true })).toBe(true);
     expect(dispatch).not.toHaveBeenCalled();
 
+    plot.focus();
+    expect(fireEvent.keyDown(plot, { key: 'ArrowUp' })).toBe(false);
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith({
+      type: 'nudgeLight',
+      dAzimuthDeg: 5,
+      dElevationDeg: 0,
+      source: 'ui',
+    });
+    expect(plot).toHaveAttribute('aria-valuenow', '50');
+    fireEvent.keyDown(plot, { key: '+' });
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    dispatch.mockClear();
+
     const reset = screen.getByRole('button', { name: 'Reset view' });
     reset.focus();
     expect(fireEvent.keyDown(reset, { key: 'ArrowRight' })).toBe(false);
@@ -245,14 +240,10 @@ describe('App studio composition', () => {
       dElevationDeg: 0,
       source: 'keyboard',
     });
-    expect(slider).toHaveValue('50');
-    const summary = screen.getByText('Keyboard shortcuts');
-    summary.focus();
-    expect(fireEvent.keyDown(summary, { key: 'ArrowLeft' })).toBe(false);
-    expect(slider).toHaveValue('45');
+    expect(plot).toHaveAttribute('aria-valuenow', '55');
     unmount();
     fireEvent.keyDown(document.body, { key: 'ArrowRight' });
-    expect(dispatch).toHaveBeenCalledTimes(2);
+    expect(dispatch).toHaveBeenCalledTimes(1);
   });
 
   it('debounces the polite status until 500 ms after the last change', () => {
@@ -263,17 +254,17 @@ describe('App studio composition', () => {
       'Selection None. Azimuth 45°, elevation 45°, intensity 1.00×.',
     );
     fireEvent.click(screen.getByRole('radio', { name: 'Cube' }));
-    const azimuth = screen.getByRole('slider', { name: 'Azimuth' });
-    fireEvent.change(azimuth, { target: { value: '90' } });
+    const azimuth = screen.getByRole('slider', { name: 'Lamp direction' });
+    fireEvent.keyDown(azimuth, { key: 'PageUp' });
     act(() => vi.advanceTimersByTime(400));
-    fireEvent.change(azimuth, { target: { value: '100' } });
+    fireEvent.keyDown(azimuth, { key: 'PageUp' });
     act(() => vi.advanceTimersByTime(499));
     expect(status).toHaveTextContent(
       'Selection None. Azimuth 45°, elevation 45°, intensity 1.00×.',
     );
     act(() => vi.advanceTimersByTime(1));
     expect(status).toHaveTextContent(
-      'Selection Cube. Azimuth 100°, elevation 45°, intensity 1.00×.',
+      'Selection Cube. Azimuth 75°, elevation 45°, intensity 1.00×.',
     );
   });
 
@@ -300,15 +291,15 @@ describe('App studio composition', () => {
     expect(screen.getByText('72°')).toBeVisible();
     expect(screen.getByText('30°')).toBeVisible();
     expect(screen.getByText('1.24×')).toBeVisible();
-    expect(screen.getByRole('slider', { name: 'Azimuth' })).toHaveAttribute(
+    expect(screen.getByRole('slider', { name: 'Lamp direction' })).toHaveAttribute(
       'aria-valuetext',
       '72 degrees',
     );
-    expect(screen.getByRole('slider', { name: 'Elevation' })).toHaveAttribute(
+    expect(screen.getByRole('slider', { name: 'Height' })).toHaveAttribute(
       'aria-valuetext',
       '30 degrees',
     );
-    expect(screen.getByRole('slider', { name: 'Intensity' })).toHaveAttribute(
+    expect(screen.getByRole('slider', { name: 'Brightness' })).toHaveAttribute(
       'aria-valuetext',
       '1.24 times',
     );
@@ -341,12 +332,14 @@ describe('App studio composition', () => {
     expect(result).toHaveTextContent(/Failed.*Hint 1 of 3.*Light direction moves the highlights/);
     expect(result).not.toHaveTextContent('Decrease azimuth');
 
-    fireEvent.change(screen.getByRole('slider', { name: 'Azimuth' }), { target: { value: '300' } });
+    const plot = screen.getByRole('slider', { name: 'Lamp direction' });
+    fireEvent.keyDown(plot, { key: 'Home' });
+    for (let step = 0; step < 4; step++) fireEvent.keyDown(plot, { key: 'PageDown' });
     expect(result).toBeEmptyDOMElement();
-    fireEvent.change(screen.getByRole('slider', { name: 'Elevation' }), {
+    fireEvent.change(screen.getByRole('slider', { name: 'Height' }), {
       target: { value: '30' },
     });
-    fireEvent.change(screen.getByRole('slider', { name: 'Intensity' }), {
+    fireEvent.change(screen.getByRole('slider', { name: 'Brightness' }), {
       target: { value: '1.4' },
     });
     fireEvent.click(panel.getByRole('button', { name: 'Check' }));
@@ -355,7 +348,10 @@ describe('App studio composition', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Explore' }));
     expect(picker).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Play sweep' })).toBeVisible();
-    expect(screen.getByRole('slider', { name: 'Azimuth' })).toHaveValue('300');
+    expect(screen.getByRole('slider', { name: 'Lamp direction' })).toHaveAttribute(
+      'aria-valuenow',
+      '300',
+    );
   });
 
   it('shows the reference to the renderer while locking light edits and preserving the current attempt', () => {
@@ -368,20 +364,20 @@ describe('App studio composition', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Challenge' }), {
       target: { value: 'matchLight' },
     });
-    const azimuth = screen.getByRole('slider', { name: 'Azimuth' });
-    fireEvent.change(azimuth, { target: { value: '62' } });
+    const azimuth = screen.getByRole('slider', { name: 'Lamp direction' });
+    fireEvent.keyDown(azimuth, { key: 'PageUp' });
     const currentLight = store.getState().light;
     fireEvent.click(screen.getByRole('radio', { name: 'Reference' }));
     expect(mockRenderer.update).toHaveBeenLastCalledWith(
       expect.objectContaining({ light: CHALLENGE_SETUPS.matchLight.reference.light }),
     );
-    expect(azimuth).toBeDisabled();
-    expect(azimuth).toHaveValue('62');
-    const plus = screen.getByRole('button', { name: 'Increase azimuth by 1°' });
+    expect(azimuth).toHaveAttribute('aria-disabled', 'true');
+    expect(azimuth).toHaveAttribute('aria-valuenow', '60');
+    const plus = screen.getByRole('button', { name: 'Increase height by 5°' });
     expect(plus).toBeDisabled();
-    expect(screen.getByRole('group', { name: 'Light' })).toHaveAccessibleDescription(
-      'Showing the reference. Switch back to Current to edit.',
-    );
+    expect(
+      screen.getByRole('group', { name: 'Light direction and strength' }),
+    ).toHaveAccessibleDescription('Showing the reference. Switch back to Current to edit.');
     const check = screen.getByRole('button', { name: 'Check' });
     check.focus();
     fireEvent.keyDown(check, { key: 'ArrowRight' });
@@ -389,7 +385,7 @@ describe('App studio composition', () => {
     fireEvent.click(check);
     expect(store.getState().challengeResult?.passed).toBe(false);
     fireEvent.click(screen.getByRole('radio', { name: 'Current' }));
-    expect(azimuth).toBeEnabled();
+    expect(azimuth).not.toHaveAttribute('aria-disabled');
     expect(plus).toBeEnabled();
     expect(mockRenderer.update).toHaveBeenLastCalledWith(store.getState());
   });
@@ -441,12 +437,12 @@ describe('App studio composition', () => {
     const store = createStore.mock.results[0]?.value as studioStore.StudioStore | undefined;
     if (!store) throw new Error('Expected the studio store');
     fireEvent.click(screen.getByRole('radio', { name: 'Challenges' }));
-    fireEvent.change(screen.getByRole('slider', { name: 'Azimuth' }), { target: { value: '200' } });
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Lamp direction' }), { key: 'End' });
     fireEvent.click(screen.getByRole('button', { name: 'Check' }));
     const attempt = store.getState();
     fireEvent.click(screen.getByRole('button', { name: 'Reset view' }));
     expect(store.getState()).toEqual({ ...attempt, viewResetToken: 1 });
-    fireEvent.click(screen.getByRole('button', { name: 'Reset challenge' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
     expect(store.getState()).toEqual({
       ...attempt,
       ...CHALLENGE_SETUPS.shadowTarget.start,
@@ -491,6 +487,11 @@ describe('App studio composition', () => {
       serializeProfile({ direction: 0.8, intensity: 0.9, specular: 1, shading: 1 }),
     );
     render(<App />);
+    const progress = screen.getByRole('button', { name: 'Progress 93%' });
+    expect(progress).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('region', { name: 'Tutor' })).not.toBeInTheDocument();
+    fireEvent.click(progress);
+    expect(progress).toHaveAttribute('aria-expanded', 'true');
     const tutor = within(screen.getByRole('region', { name: 'Tutor' }));
     const direction = tutor.getByRole('meter', { name: 'Direction mastery' });
     expect(direction).toHaveAttribute('aria-valuetext', '80%');
@@ -519,10 +520,15 @@ describe('App studio composition', () => {
     expect(direction).toHaveAttribute('aria-valuetext', '20%');
     expect(window.localStorage.getItem(PROFILE_KEY)).toBeNull();
     expect(tutor.getByText(/10°.*0.15×.*starting limits/)).toBeVisible();
+    expect(progress).toHaveAccessibleName('Progress 20%');
+    fireEvent.keyDown(forget, { key: 'Escape' });
+    expect(progress).toHaveFocus();
+    expect(progress).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('shows why the hint and misconception appeared and clears them on a pass', () => {
     render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Progress \d+%/ }));
     const tutor = within(screen.getByRole('region', { name: 'Tutor' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Challenges' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Challenge' }), {
@@ -561,7 +567,7 @@ describe('App studio composition', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pause sweep' }));
     expect(dispatch).toHaveBeenLastCalledWith({ type: 'pauseSweep', azimuthDeg: 59.25 });
     fireEvent.click(screen.getByRole('button', { name: 'Play sweep' }));
-    fireEvent.change(screen.getByRole('slider', { name: 'Elevation' }), {
+    fireEvent.change(screen.getByRole('slider', { name: 'Height' }), {
       target: { value: '50' },
     });
     expect(screen.getByRole('button', { name: 'Play sweep' })).toBeVisible();
