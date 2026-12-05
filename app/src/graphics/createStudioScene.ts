@@ -3,6 +3,7 @@ import {
   BoxGeometry,
   CircleGeometry,
   Color,
+  ConeGeometry,
   HemisphereLight,
   Mesh,
   MeshBasicMaterial,
@@ -10,12 +11,17 @@ import {
   RingGeometry,
   Scene,
   SphereGeometry,
-  SpotLight,
   TorusKnotGeometry,
 } from 'three';
 import type { BufferGeometry } from 'three';
+import { INITIAL_STUDIO_STATE } from '../domain/defaults';
 import { PLATFORM, SCENE_OBJECTS } from '../domain/scene';
 import type { ObjectId } from '../domain/state';
+import { FILL } from './shading/lightParameters';
+import { createMainLight } from './shading/mainLight';
+import { createMainLightUniform, createSurfaceMaterial } from './shading/surfaceMaterial';
+
+const OBJECT_COLOURS = { sphere: 0x72bcbc, cube: 0xd1a97e, torusKnot: 0xba9bc8 };
 
 export function createStudioScene() {
   const scene = new Scene();
@@ -26,11 +32,11 @@ export function createStudioScene() {
   const radialSegments = 96;
   const platform = new Mesh(
     new CircleGeometry(PLATFORM.radius, radialSegments),
-    new MeshStandardMaterial({ color: 0x7d8490 }),
+    new MeshStandardMaterial({ color: 0xa2abb7 }),
   );
   const ground = new Mesh(
     new RingGeometry(PLATFORM.radius, 60, radialSegments),
-    new MeshStandardMaterial({ color: 0x464d57 }),
+    new MeshStandardMaterial({ color: 0x424b57 }),
   );
   for (const surface of [platform, ground]) {
     surface.rotation.x = -Math.PI / 2;
@@ -39,14 +45,17 @@ export function createStudioScene() {
     scene.add(surface);
   }
 
-  const surfaceMaterial = new MeshStandardMaterial({ color: 0xc6cbd2, roughness: 0.45 });
+  const lightUniform = createMainLightUniform(INITIAL_STUDIO_STATE.light);
   const outlineMaterial = new MeshBasicMaterial({ color: 0xffbd5d, side: BackSide });
   function makeObject(id: ObjectId, geometry: BufferGeometry) {
-    const mesh = new Mesh(geometry, surfaceMaterial);
+    const colour = new Color(OBJECT_COLOURS[id]);
+    const material = createSurfaceMaterial(INITIAL_STUDIO_STATE.surfaces[id], colour, lightUniform);
+    const mesh = new Mesh(geometry, material);
     const { x, y, z } = SCENE_OBJECTS[id].centre;
     mesh.name = id;
     mesh.position.set(x, y, z);
     mesh.castShadow = true;
+    mesh.receiveShadow = material instanceof MeshStandardMaterial;
 
     // Back faces of a slightly larger copy show around the object's silhouette.
     const outline = new Mesh(geometry, outlineMaterial);
@@ -54,12 +63,14 @@ export function createStudioScene() {
     outline.visible = false;
     mesh.add(outline);
     scene.add(mesh);
-    return { mesh, outline };
+    return { mesh, outline, colour };
   }
 
   const { sphere, cube, torusKnot } = SCENE_OBJECTS;
   const objects = {
-    sphere: makeObject(sphere.id, new SphereGeometry(sphere.radius, 32, 24)),
+    // All models share this mesh. The glossy highlight spans only a few
+    // vertices, so Gouraud shows interpolation without a very coarse silhouette.
+    sphere: makeObject(sphere.id, new SphereGeometry(sphere.radius, 24, 16)),
     cube: makeObject(cube.id, new BoxGeometry(cube.edge, cube.edge, cube.edge)),
     torusKnot: makeObject(
       torusKnot.id,
@@ -67,21 +78,16 @@ export function createStudioScene() {
     ),
   };
 
-  // No distance falloff in the greybox. The light stays on a fixed-radius orbit
-  // and the state's 0–2 intensity is applied directly to the spotlight.
-  const light = new SpotLight(0xfff4df, 0, 0, Math.PI * 0.29, 0.35, 0);
-  light.castShadow = true;
-  light.shadow.mapSize.set(1024, 1024);
-  light.shadow.camera.near = 0.2;
-  light.shadow.camera.far = 20;
-  light.shadow.normalBias = 0.02;
-  light.shadow.autoUpdate = false;
+  const light = createMainLight(scene, INITIAL_STUDIO_STATE.light.type);
   const marker = new Mesh(
     new SphereGeometry(0.14, 16, 12),
     new MeshBasicMaterial({ color: 0xffffa4 }),
   );
   marker.name = 'lightMarker';
-  scene.add(light, light.target, new HemisphereLight(0xe3edff, 0x666065, 0.72), marker);
+  const markerArrow = new Mesh(new ConeGeometry(0.09, 0.22, 12), marker.material);
+  markerArrow.position.y = 0.2;
+  marker.add(markerArrow);
+  scene.add(new HemisphereLight(FILL.sky, FILL.ground, FILL.intensity), marker);
 
-  return { scene, objects, light, marker };
+  return { scene, objects, light, lightUniform, marker, markerArrow };
 }

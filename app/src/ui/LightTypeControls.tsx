@@ -1,0 +1,34 @@
+import type { Command } from '../domain/commands';
+import type { StudioState } from '../domain/state';
+import { useStudio } from '../store/useStudio';
+
+const LIGHT_TYPES = [
+  { value: 'spot', label: 'Spot' },
+  { value: 'point', label: 'Point' },
+  { value: 'directional', label: 'Directional' },
+] as const;
+
+const selectLightType = (state: StudioState) => state.light.type;
+
+export function LightTypeControls({ dispatch }: { dispatch: (command: Command) => void }) {
+  const lightType = useStudio(selectLightType);
+  return (
+    <fieldset>
+      <legend>Light type</legend>
+      <div className="object-options light-type-options">
+        {LIGHT_TYPES.map(({ value, label }) => (
+          <label className="object-option" key={value}>
+            <input
+              type="radio"
+              name="studio-light-type"
+              value={value}
+              checked={lightType === value}
+              onChange={() => dispatch({ type: 'setLightType', lightType: value })}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
