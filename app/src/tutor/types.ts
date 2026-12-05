@@ -9,6 +9,7 @@ import type {
 
 export type Mastery = Record<Concept, number>;
 export type HintLevel = 0 | 1 | 2;
+export type HelpReason = 'failedChecks' | 'resets' | 'idle';
 
 export interface Misconception {
   id: string;
@@ -29,4 +30,10 @@ export interface TutorState {
   hintLevel: Record<ChallengeId, HintLevel>;
   log: Attempt[];
   misconception: Misconception | null;
+  resets: number[];
+  lastActivityAt: number | null;
+  helpOffer: { reason: HelpReason; at: number } | null;
+  helpCooldownUntil: number;
+  solved: boolean;
+  revealedCorrection: { challengeId: ChallengeId; text: string } | null;
 }

@@ -34,9 +34,12 @@ export function recordAttempt(
     }
   }
   return {
+    ...tutor,
     mastery,
     hintLevel: { ...tutor.hintLevel, [challengeId]: nextHintLevel(hintLevel, result.passed) },
     log,
     misconception: detectMisconception(log, challengeId),
+    solved: tutor.solved || result.passed,
+    revealedCorrection: null,
   };
 }
