@@ -9,7 +9,30 @@ Only observed facts. Update in every PR.
 - **T2 Renderer greybox: merged in PR #2** (reviewed by Claude: `app:check` 57/57 and `app:e2e` 2/2 re-run with the moon cache off; headless-Chromium screenshots checked). The app opens a full-viewport studio with three primitives, a spotlight and marker, shadows, bounded orbit and zoom, and click selection. The renderer handles camera resets and time-based sweep playback from the store.
 - **T5a Gesture spike: implemented on `feat/t5a-gesture-spike`.** Human gesture gate pending on the T480 and the Legion.
 - Proposal draft: `docs/proposal/LumaLab_Proposal.docx` (title page + 3 pages, TNR 12, single spacing; page count checked by exporting through MS Word). **Team must rewrite it in their own words before submitting** (brief: >5% GenAI → −5).
-- Next: T3 (UI shell, light controls, keyboard → vertical-slice gate) and T5a (gesture spike + gate), in parallel.
+- **T3 Explore studio: implemented on `feat/t3-ui-shell`.** Review and the teammate vertical-slice gate are pending. T5a (gesture spike + gate) runs in parallel.
+
+## T3
+
+Explore has a responsive viewport and control panel, synchronized radio and canvas selection, light sliders and step buttons, a camera-only reset, a debounced live status, and a keyboard shortcuts disclosure. The app shows a preparing state and the renderer's WebGL error messages.
+
+| Command | Observed result |
+| --- | --- |
+| `moon run app:check` | All 6 tasks passed. Vitest passed 85/85 tests across 7 files, including control commands and values, wraparound and clamps, selection sync, keyboard mapping and cleanup, reset, and the status debounce. |
+| `moon run app:e2e` | 3/3 passed in Chromium on the production preview. The Explore journey changed azimuth by slider and shortcut, adjusted intensity by button, and kept all light values on reset. The journey and startup smoke test reported zero console or page errors. The forced WebGL2 fallback smoke test passed. |
+| `moon run app:dev` | Vite served the studio on `http://localhost:5173/`. |
+| `proto run node -- --input-type=module` (from `app/`, Playwright script via stdin) | Drove keyboard-only and mouse-only passes against the dev server in full headless Chromium using ANGLE/SwiftShader. Observed zero console or page errors after setting an inline empty favicon. |
+
+Keyboard-only input reached all panel controls by Tab. Global shortcuts worked with focus outside the controls, and the native arrows moved the focused radio or slider. The focus screenshot showed a visible 2 px gold outline around the azimuth slider. Mouse-only input selected an object through both the canvas and the list, used all three sliders and their buttons, and opened the shortcuts disclosure. After orbiting, Reset view restored the previous canvas image and kept azimuth 259°, elevation 55°, and intensity 1.55×. The controls sat to the right at a 1920 px desktop width. At actual 200% browser zoom they stacked below the canvas at effective widths of 960 and 320 CSS px, with no horizontal overflow.
+
+Headed-browser input and visuals, screen reader speech, other browsers, physical GPU performance, webcam, and real driver-induced context loss are unverified. Vite still warns that the minified JavaScript chunk exceeds 500 kB. Codex implemented T3 and its tests.
+
+### T3 gate script
+
+1. Start `moon run app:dev` and open LumaLab. Orbit the camera away from its starting view, then hand the studio to a teammate.
+2. Ask the teammate to select the cube, change the light direction and intensity, and reset the view. Let them choose how to do each action without coaching.
+3. Record whether they complete the sequence unassisted. Check for the cube's label and outline, visible lighting changes, and a restored camera with the teammate's light values preserved.
+
+**Result** — not run.
 
 ## T2 verification (Windows, 2026-12-05)
 
