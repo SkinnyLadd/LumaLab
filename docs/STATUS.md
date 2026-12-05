@@ -14,7 +14,76 @@ Only observed facts. Update in every PR.
 - **T4 Shading models, finishes and light types: merged in PR #6** (reviewed by Claude: `app:check` 124/124 and `app:e2e` 4/4 re-run with the moon cache off; SwiftShader screenshots inspected).
 - **T6 Challenges, reference preview, resets and sweep: merged in PR #7** (reviewed by Claude: `app:check` 154/154 and `app:e2e` 7/7 re-run with the cache off after merging T4 in; merged-build screenshots checked).
 - **T7 Adaptive tutor and T6 follow-up: merged in PR #8** (reviewed by Claude: `app:check` 185/185 and `app:e2e` 8/8 re-run with the moon cache off; BKT values in the screenshots checked by hand). The tutor tracks mastery, escalates hints, adapts light tolerances, flags three attempt patterns, and recommends the next challenge. Reproduce the surface is playable from the picker.
-- Next: T8 covers I3 frustration-aware help, onboarding, accessibility, performance, the offline pass and UI/UX refinement, followed by feature freeze. T5b waits for the Legion result and the team's G1 decision.
+- **T8a Frustration-aware help, accessibility, performance and offline: implemented and verified in the worktree.** Next is T8b for onboarding and UI/UX refinement before feature freeze. T5b waits for the Legion result and the team's G1 decision.
+
+## T8a
+
+The challenge panel offers help after three failed checks in the active challenge or three resets within 60 s, or after 45 s of inactivity while unsolved. A pass suppresses idle help through later edits and checks until the learner starts or resets a challenge. Each help action dismisses the offer and starts a 120 s cooldown. The exact correction uses the current scene and tolerance and leaves the attempt log, mastery, and hint level intact. Forget me clears the help history and restarts the idle clock if a challenge is active.
+
+### Accessibility
+
+- Help is inline and polite. The reason and requested correction have separate live regions, and the buttons sit outside the announced text. An offer leaves focus where it is. Activating an action returns focus to Check when its button disappears.
+- The visual studio summary stays available during the sweep with live announcements turned off. The existing debounce settles the summary after edits. Reduced-motion styles disable CSS animation, transitions and smooth scrolling. The sweep starts only on explicit Play.
+- Brighter control boundaries distinguish buttons, picker, radio indicators, slider tracks, mastery meters and shortcut keys. Native semantics and keys remain in use. The 2 px focus outline covers all interactive control types, with a system highlight in forced colours.
+- The challenge picker can shrink within its grid cell, and action buttons wrap at narrow widths. In Chromium, the controls and tutor stack under the viewport. At a 320 CSS px viewport the page's scroll width was 320 px. At actual 200% Chromium tab zoom, both the viewport and scroll width measured 311 CSS px, and the correction action worked.
+- The Chromium accessibility tree contained 38 named controls and meters in the 320 px Challenge view with a selected sphere and an active help offer. Forward Tab visited 24 stops in panel order, all with a computed 2 px solid focus outline. The automated keyboard journey exercises offer appearance, activation and focus return at 320 px. Actual screen reader speech remains unverified.
+
+Ratios use relative luminance from the rendered Chromium colours. The old control border against hover was 2.10:1. [WCAG 2.2 contrast definition](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio)
+
+| Foreground | Background | Ratio |
+| --- | --- | ---: |
+| Main text `#f1f4f7` | Page `#14191e` / panel `#1c232a` | 16.02:1 / 14.38:1 |
+| Muted text `#b9c3cd` | Panel `#1c232a` | 8.88:1 |
+| Control text `#f1f4f7` | Control `#252e37` / hover `#34414b` | 12.48:1 / 9.49:1 |
+| Control border `#8997a4` | Panel / control / hover | 5.31:1 / 4.61:1 / 3.51:1 |
+| Accent `#9ce6d9` | Control / hover | 9.66:1 / 7.35:1 |
+| Focus outline `#ffd280` | Panel / hover | 11.17:1 / 7.38:1 |
+
+### Performance and offline
+
+In development, the viewport readout reports sweep FPS from the renderer's frame timestamps and shows its idle state between on-demand frames. The renderer draws on resize, orbit or a visible scene change. The sweep still schedules continuous frames and publishes its control value at about 10 Hz. The existing DPR cap of 2 and the per-light shadow sizes and update policy remain in use.
+
+| JavaScript bundle | Minified | Gzip |
+| --- | ---: | ---: |
+| Baseline single chunk | 824.41 kB | 220.66 kB |
+| T8a app | 266.66 kB | 83.59 kB |
+| T8a three.js core | 190.89 kB | 51.40 kB |
+| T8a three.js WebGL and controls | 372.47 kB | 88.39 kB |
+
+The production build emits no chunk-size warning. A fresh Playwright context observed zero off-origin requests on initial load. With every off-origin request blocked, the production preview reloaded, resized the WebGL canvas and returned a Shadow target check result. An internet connection is unnecessary. Reload still needs a local server (production preview or dev).
+
+### Headless Chromium FPS (SwiftShader software rendering)
+
+Measured at a 1280 × 720 CSS px viewport and DPR 1. The paired test alternated baseline and T8a in the same Chromium session. It counted animation frames that issued WebGL draw calls across three 5 s samples per case after a 1 s warm-up. The default canvas PNG matched the baseline byte for byte.
+
+| Scene | Baseline median (samples) | T8a median (samples) |
+| --- | ---: | ---: |
+| Static | 9.8 FPS (11.2, 9.8, 9.2) | 0 FPS (0, 0, 0) |
+| Sweep playing | 9.5 FPS (10.3, 9.4, 9.5) | 10.6 FPS (11.2, 10.6, 10.2) |
+
+Separate, unpaired runs measured sweep medians of 10.4 FPS before and 8.8 FPS after. The measurements confirm that the static scene stops issuing frames. The sweep results vary across runs.
+
+### T480 / Legion FPS (human)
+
+| Device | Static or orbit FPS | Sweep FPS | Notes |
+| --- | --- | --- | --- |
+| T480 | | | |
+| Legion | | | |
+
+### Verification
+
+| Command | Observed result |
+| --- | --- |
+| `moon run app:build` on baseline commit `50a87d7` | Production build passed with a single 824.41 kB JavaScript chunk and the Vite size warning. |
+| `moon run app:check` | All seven tasks completed. Vitest passed 218/218 across 23 files. Lint, format, typecheck and production build passed. |
+| `moon run app:e2e` | 10/10 Chromium journeys passed on the production preview, including the forced WebGL fallback. The help and offline journeys recorded zero console or page errors. |
+| Pinned Node 26.14.0 running `e2e/test-results/t8a/capture.mjs` from `app/` | Captured the software-rendered screenshots, checked computed colours, focus order and actual browser zoom, and recorded zero console or page errors. |
+| Pinned Node 26.14.0 running `e2e/test-results/t8a/measure.mjs` and `measure-paired.mjs` from `app/` | Measured rendered frames on ANGLE SwiftShader and matched the default canvas capture against the baseline. The paired run rebuilt the archived baseline with the installed Vite 8.4.1. |
+| Pinned Node 26.14.0 running `e2e/test-results/t8a/verify-dev.mjs` from `app/` | Started Vite directly and observed the readout move from idle to 15 FPS during the sweep, then back to idle after Pause, with zero console or page errors. |
+
+Screenshots are in the ignored `app/e2e/test-results/t8a/` directory. `help-offer.png` shows all four actions for Match the reference light. `panel-320px.png` shows the offer and its wrapping actions inside the panel. The sliders, step buttons and surface labels all fit in the column. `studio-320px.png` shows the canvas, controls and tutor stacked. `requested-correction.png` shows the labelled feedback for the current Shadow target setup. `panel-200-percent.png` captures the panel at actual Chromium zoom.
+
+A redirected `moon run app:check` and `moon run app:dev -- --port 4192` failed with `app::missing_home_dir` and “Unable to determine your home directory.” The plain check and e2e commands ran successfully. The development readout was verified through Vite directly. Hardware-accelerated visuals and FPS, real webcam behaviour and other browsers remain unverified. Codex implemented and tested T8a.
 
 ## T7
 
