@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { lightPosition, normaliseAzimuth } from '../domain/geometry';
 import { DEFAULT_CAMERA, SCENE_OBJECTS, SWEEP_DEG_PER_SEC } from '../domain/scene';
 import type { ObjectId, StudioState } from '../domain/state';
+import { createGroundTarget } from './createGroundTarget';
 import { createStudioScene } from './createStudioScene';
 
 export interface RendererError {
@@ -18,6 +19,7 @@ interface RendererOptions {
 }
 
 type ActiveStudio = ReturnType<typeof createStudioScene> & {
+  groundTarget: ReturnType<typeof createGroundTarget>;
   renderer: WebGLRenderer;
   camera: PerspectiveCamera;
   controls: OrbitControls;
@@ -73,7 +75,10 @@ export class StudioRenderer {
 
     const observer = new ResizeObserver(this.resize);
     const listeners = new AbortController();
-    this.studio = { ...createStudioScene(), renderer, camera, controls, observer, listeners };
+    const sceneParts = createStudioScene();
+    const groundTarget = createGroundTarget();
+    sceneParts.scene.add(groundTarget);
+    this.studio = { ...sceneParts, groundTarget, renderer, camera, controls, observer, listeners };
     const { signal } = listeners;
     canvas.addEventListener('pointerdown', this.onPointerDown, { signal });
     canvas.addEventListener('pointermove', this.onPointerMove, { signal });
@@ -120,6 +125,8 @@ export class StudioRenderer {
       if (selected) studio.objects[selected].outline.visible = true;
     }
     if (previous && previous.viewResetToken !== state.viewResetToken) studio.controls.reset();
+    studio.groundTarget.visible =
+      state.mode === 'challenge' && state.challengeId === 'shadowTarget';
   }
 
   dispose(): void {
