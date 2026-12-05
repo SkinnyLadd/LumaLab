@@ -10,7 +10,7 @@ test('changes the sphere surface and main light without graphics errors', async 
   page.on('pageerror', (error) => errors.push(error.message));
 
   await page.goto('/');
-  const canvas = page.getByRole('img', { name: /3D studio with a sphere/ });
+  const canvas = page.getByRole('img', { name: /lit by a movable light/ });
   await expect(canvas).toBeVisible();
   await expect.poll(async () => Number(await canvas.getAttribute('width'))).toBeGreaterThan(300);
   const frame = () =>

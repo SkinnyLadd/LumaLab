@@ -35,7 +35,7 @@ test('matches the reference light using the controls and keeps current values du
   // Allow time for three native slider adjustments after the preview comparison.
   test.setTimeout(60_000);
   await page.goto('/');
-  await expect(page.getByRole('img', { name: /3D studio with a sphere/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /lit by a movable light/ })).toBeVisible();
   await page.getByRole('radio', { name: 'Challenges' }).check();
   await page.getByRole('combobox', { name: 'Challenge' }).selectOption('matchLight');
 
@@ -75,13 +75,17 @@ test('matches the reference light using the controls and keeps current values du
 
 test('moves the sphere shadow into the target using the light sliders', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('img', { name: /3D studio with a sphere/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /lit by a movable light/ })).toBeVisible();
   await page.getByRole('radio', { name: 'Challenges' }).check();
   const check = page.getByRole('button', { name: 'Check', exact: true });
   const panel = page.getByRole('region', { name: 'Shadow target' });
   const result = panel.getByRole('status');
   await expect(panel).toContainText('ring on the ground');
   await check.click();
+  await expect(result).toContainText('Hint 1 of 3. Shadows fall on the side opposite the light.');
+  await check.click();
+  await expect(result).toContainText('Hint 2 of 3.');
+  await expect(result).toContainText('Lower the light.');
   await expect(result).toContainText('Failed');
   await setSlider(page.getByRole('slider', { name: 'Azimuth' }), 200, 0, 359, 1);
   await setSlider(page.getByRole('slider', { name: 'Elevation' }), 40, 10, 80, 1);
@@ -90,12 +94,55 @@ test('moves the sphere shadow into the target using the light sliders', async ({
   await expect(result).toContainText('inside the ring');
 });
 
+test('reproduces the reference sphere surface using the surface controls', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('img', { name: /lit by a movable light/ })).toBeVisible();
+  await page.getByRole('radio', { name: 'Challenges' }).check();
+  await page.getByRole('combobox', { name: 'Challenge' }).selectOption('reproduceSurface');
+  await page.getByRole('radio', { name: 'Sphere', exact: true }).check();
+  const surface = page.getByRole('group', { name: 'Surface', exact: true });
+  const spot = page.getByRole('radio', { name: 'Spot' });
+  const flat = surface.getByRole('radio', { name: 'Flat' });
+  const matte = surface.getByRole('radio', { name: 'Matte' });
+  await page.getByRole('radio', { name: 'Reference' }).check();
+  await expect(spot).toBeDisabled();
+  await expect(flat).toBeDisabled();
+  await expect(matte).toBeDisabled();
+  await expect(surface.getByRole('radio', { name: 'Phong' })).toBeChecked();
+  await expect(surface.getByRole('radio', { name: 'Glossy' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Current' }).check();
+  await expect(spot).toBeEnabled();
+  await flat.check();
+  await matte.check();
+  const panel = page.getByRole('region', { name: 'Reproduce the surface' });
+  const tutor = page.getByRole('region', { name: 'Tutor' });
+  const highlightMastery = tutor.getByRole('meter', { name: 'Specular highlights mastery' });
+  await expect(highlightMastery).toHaveAttribute('aria-valuetext', '20%');
+  await panel.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(panel.getByRole('status')).toContainText('Passed');
+  await expect(panel.getByRole('status')).toContainText('The sphere matches the reference');
+  await expect(highlightMastery).toHaveAttribute('aria-valuetext', '60%');
+  await expect(tutor.getByText('60%', { exact: true })).toHaveCount(2);
+
+  await page.reload();
+  await expect(highlightMastery).toHaveAttribute('aria-valuetext', '60%');
+  await tutor.getByRole('button', { name: 'Forget me' }).click();
+  await expect(tutor.getByRole('status')).toContainText(
+    'Tutor progress reset and saved profile removed.',
+  );
+  await expect(highlightMastery).toHaveAttribute('aria-valuetext', '20%');
+  const profile = await page.evaluate(() => localStorage.getItem('lumalab.profile.v1'));
+  expect(profile).toBeNull();
+  await page.reload();
+  await expect(highlightMastery).toHaveAttribute('aria-valuetext', '20%');
+});
+
 test('plays only on request with reduced motion and stops when a slider is changed', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await expect(page.getByRole('img', { name: /3D studio with a sphere/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /lit by a movable light/ })).toBeVisible();
   const play = page.getByRole('button', { name: 'Play sweep' });
   const pause = page.getByRole('button', { name: 'Pause sweep' });
   const azimuth = page.getByRole('slider', { name: 'Azimuth' });
