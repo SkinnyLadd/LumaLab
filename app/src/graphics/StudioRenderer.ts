@@ -1,5 +1,6 @@
 import {
   Light,
+  Line,
   Mesh,
   PCFShadowMap,
   PerspectiveCamera,
@@ -14,7 +15,9 @@ import { INITIAL_STUDIO_STATE } from '../domain/defaults';
 import { normaliseAzimuth } from '../domain/geometry';
 import { DEFAULT_CAMERA, SCENE_OBJECTS, SWEEP_DEG_PER_SEC } from '../domain/scene';
 import type { LightState, ObjectId, StudioState } from '../domain/state';
+import { cueFor } from '../tutor/cues';
 import { createGroundTarget } from './createGroundTarget';
+import { createGuidance } from './createGuidance';
 import { createStudioScene } from './createStudioScene';
 import { lightUniformValues } from './shading/lightParameters';
 import { replaceMainLight } from './shading/mainLight';
@@ -26,6 +29,7 @@ export interface RendererError {
 }
 
 interface RendererOptions {
+  getCurrentState?(): StudioState;
   onPick(id: ObjectId | null): void;
   onSweepTick(azimuthDeg: number): void;
   onError(error: RendererError): void;
@@ -34,6 +38,7 @@ interface RendererOptions {
 
 type ActiveStudio = ReturnType<typeof createStudioScene> & {
   groundTarget: ReturnType<typeof createGroundTarget>;
+  guidance: ReturnType<typeof createGuidance>;
   renderer: WebGLRenderer;
   camera: PerspectiveCamera;
   controls: OrbitControls;
@@ -93,8 +98,18 @@ export class StudioRenderer {
     const listeners = new AbortController();
     const sceneParts = createStudioScene();
     const groundTarget = createGroundTarget();
-    sceneParts.scene.add(groundTarget);
-    this.studio = { ...sceneParts, groundTarget, renderer, camera, controls, observer, listeners };
+    const guidance = createGuidance(sceneParts.objects.sphere.mesh);
+    sceneParts.scene.add(groundTarget, guidance.group);
+    this.studio = {
+      ...sceneParts,
+      groundTarget,
+      guidance,
+      renderer,
+      camera,
+      controls,
+      observer,
+      listeners,
+    };
     controls.addEventListener('change', this.requestDraw);
     const { signal } = listeners;
     canvas.addEventListener('pointerdown', this.onPointerDown, { signal });
@@ -111,7 +126,13 @@ export class StudioRenderer {
   update(state: StudioState): void {
     const studio = this.studio;
     const previous = this.state;
-    if (!studio || previous === state) return;
+    if (!studio) return;
+    const currentState = this.options.getCurrentState?.() ?? state;
+    const guidanceChanged = studio.guidance.update(cueFor(currentState), currentState.light);
+    if (previous === state) {
+      if (guidanceChanged) this.requestDraw();
+      return;
+    }
     this.state = state;
 
     const sweep = state.sweep;
@@ -157,7 +178,7 @@ export class StudioRenderer {
       studio.groundTarget.visible = showTarget;
       changed = true;
     }
-    if (changed || sweeping || !previous) this.requestDraw();
+    if (changed || guidanceChanged || sweeping || !previous) this.requestDraw();
   }
 
   dispose(): void {
@@ -177,7 +198,7 @@ export class StudioRenderer {
     const materials = new Set<Material>();
     studio.scene.traverse((object) => {
       if (object instanceof Light) object.dispose();
-      if (!(object instanceof Mesh)) return;
+      if (!(object instanceof Mesh || object instanceof Line)) return;
       geometries.add(object.geometry);
       const meshMaterials = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of meshMaterials) materials.add(material);
