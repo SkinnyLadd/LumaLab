@@ -25,6 +25,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          # moon compares against the base branch, which a shallow clone lacks.
+          fetch-depth: 0
 
       - name: Install proto, Node, pnpm and moon from .prototools
         uses: moonrepo/setup-toolchain@v0
