@@ -44,7 +44,7 @@ test('matches the reference light using the controls and keeps current values du
   const intensity = page.getByRole('slider', { name: 'Intensity' });
   const result = page
     .getByRole('region', { name: 'Match the reference light' })
-    .getByRole('status');
+    .getByRole('status', { name: 'Challenge result' });
   await page.getByRole('radio', { name: 'Reference' }).check();
   await expect(azimuth).toBeDisabled();
   await expect(azimuth).toHaveValue('45');
@@ -79,7 +79,7 @@ test('moves the sphere shadow into the target using the light sliders', async ({
   await page.getByRole('radio', { name: 'Challenges' }).check();
   const check = page.getByRole('button', { name: 'Check', exact: true });
   const panel = page.getByRole('region', { name: 'Shadow target' });
-  const result = panel.getByRole('status');
+  const result = panel.getByRole('status', { name: 'Challenge result' });
   await expect(panel).toContainText('ring on the ground');
   await check.click();
   await expect(result).toContainText('Hint 1 of 3. Shadows fall on the side opposite the light.');
@@ -119,8 +119,9 @@ test('reproduces the reference sphere surface using the surface controls', async
   const highlightMastery = tutor.getByRole('meter', { name: 'Specular highlights mastery' });
   await expect(highlightMastery).toHaveAttribute('aria-valuetext', '20%');
   await panel.getByRole('button', { name: 'Check', exact: true }).click();
-  await expect(panel.getByRole('status')).toContainText('Passed');
-  await expect(panel.getByRole('status')).toContainText('The sphere matches the reference');
+  const result = panel.getByRole('status', { name: 'Challenge result' });
+  await expect(result).toContainText('Passed');
+  await expect(result).toContainText('The sphere matches the reference');
   await expect(highlightMastery).toHaveAttribute('aria-valuetext', '60%');
   await expect(tutor.getByText('60%', { exact: true })).toHaveCount(2);
 
@@ -152,8 +153,10 @@ test('plays only on request with reduced motion and stops when a slider is chang
     'The light only starts sweeping when you press Play.',
   );
   await expect(azimuth).toHaveValue('45');
+  await expect(page.locator('.studio-status')).toHaveAttribute('aria-live', 'polite');
   await play.click();
   await expect(pause).toBeVisible();
+  await expect(page.locator('.studio-status')).toHaveAttribute('aria-live', 'off');
   await expect(azimuth).not.toHaveValue('45');
   await pause.click();
   await expect(play).toBeVisible();
@@ -163,4 +166,50 @@ test('plays only on request with reduced motion and stops when a slider is chang
   await expect(elevation).toHaveValue('46');
   await expect(play).toBeVisible();
   await expect(pause).toHaveCount(0);
+});
+
+test('offers help after three failed checks and shows the requested correction immediately', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const mode = page.getByRole('radio', { name: 'Explore' });
+  await page.keyboard.press('Tab');
+  await expect(mode).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  const panel = page.getByRole('region', { name: 'Shadow target' });
+  const check = panel.getByRole('button', { name: 'Check', exact: true });
+  const offer = panel.getByRole('status', { name: 'Help offer' });
+  const correction = panel.getByRole('status', { name: 'Requested correction' });
+
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('combobox', { name: 'Challenge' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(check).toBeFocused();
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('Enter');
+    if (i < 2) await expect(offer).toBeEmpty();
+  }
+  await expect(offer).toContainText('Three checks in this challenge');
+  await expect(offer).toHaveAttribute('aria-live', 'polite');
+  await expect(check).toBeFocused();
+  await expect(correction).toBeEmpty();
+  await expect(panel.getByRole('button', { name: 'Show the reference' })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('button', { name: 'Reset challenge' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('button', { name: 'Try the recommended challenge' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('button', { name: 'Show the exact correction' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(
+    correction.getByRole('heading', { name: 'Exact correction (requested)' }),
+  ).toBeVisible();
+  await expect(correction).toContainText('Increase azimuth by 155°. Decrease elevation by 5°.');
+  await expect(offer).toBeEmpty();
+  await expect(check).toBeFocused();
+  await expect(page.locator('.viewport-fps')).toHaveCount(0);
 });
