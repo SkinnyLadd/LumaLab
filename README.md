@@ -41,9 +41,9 @@ Individual scripts are available inside `app/` as `pnpm <script>`. See `app/pack
 
 ## Deployment
 
-The site is a static build, with nothing running on a server. `.github/workflows/deploy.yml` installs the pinned toolchain, runs `moon run app:check`, and uploads `app/dist/` to the Cloudflare Pages project `lumalab`:
+The site is a static build, with nothing running on a server. `.github/workflows/deploy.yml` installs the pinned toolchain, runs `moon run app:check`, and uploads `app/dist/` to the Cloudflare Pages project `lumalab-studio`:
 
-- Merges to `main` update production at https://lumalab.pages.dev.
+- Merges to `main` update production at https://lumalab-studio.pages.dev.
 - Each same-repo pull request gets a preview deployment named after its branch, linked from the PR's checks.
 
 The workflow needs two repository secrets: `CLOUDFLARE_API_TOKEN`, a token with the Account → Cloudflare Pages → Edit permission, and `CLOUDFLARE_ACCOUNT_ID`. Response headers live in `app/public/_headers`.

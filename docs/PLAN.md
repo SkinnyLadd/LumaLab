@@ -126,7 +126,7 @@ Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESL
 
 ### T11 — Hosting (Claude)
 
-- **Decision (2026-12-06):** host both pages on Cloudflare Pages (project `lumalab`). The site is deployed by GitHub Actions with wrangler, using the pinned proto/moon toolchain. Merges to `main` update production, and same-repo PRs get preview deployments. The local build remains the demo-day fallback. The team will make the repository public, so the landing page keeps its Source link.
+- **Decision (2026-12-06):** host both pages on Cloudflare Pages (project `lumalab-studio`, https://lumalab-studio.pages.dev; `lumalab.pages.dev` was taken). The site is deployed by GitHub Actions with wrangler, using the pinned proto/moon toolchain. Merges to `main` update production, and same-repo PRs get preview deployments. The local build remains the demo-day fallback. The team will make the repository public, so the landing page keeps its Source link.
 - **Files:** `.github/workflows/deploy.yml`, `app/public/_headers` and the README's Deployment section.
 - **Acceptance:** the workflow passes on a PR, and the preview loads both pages with no console errors. After the merge, production serves `/` and `/studio/` over HTTPS.
 
