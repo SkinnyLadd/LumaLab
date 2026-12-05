@@ -27,7 +27,7 @@ function keepsKeys(target: EventTarget | null): boolean {
     ?.toLowerCase();
   return (
     (target instanceof HTMLElement && target.isContentEditable) ||
-    !!target.closest('select, textarea') ||
+    !!target.closest('select, textarea, [role="slider"], dialog[open]') ||
     editable === '' ||
     editable === 'true' ||
     editable === 'plaintext-only'
