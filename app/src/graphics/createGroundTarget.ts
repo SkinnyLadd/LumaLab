@@ -6,7 +6,7 @@ export function createGroundTarget() {
   const { x, z, radius } = CHALLENGE_SETUPS.shadowTarget.target;
   const target = new Mesh(
     new RingGeometry(radius * 0.86, radius, 48),
-    new MeshBasicMaterial({ color: 0x9ce6d9 }),
+    new MeshBasicMaterial({ color: 0xffc56b }),
   );
   target.name = 'shadowTargetRing';
   target.rotation.x = -Math.PI / 2;

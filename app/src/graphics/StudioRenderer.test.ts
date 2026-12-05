@@ -1,6 +1,10 @@
 import {
+  BackSide,
   DirectionalLight,
+  Line,
+  LineDashedMaterial,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   PointLight,
@@ -14,11 +18,12 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CHALLENGE_SETUPS } from '../domain/challenges';
+import { CHALLENGE_SETUPS, displayedState } from '../domain/challenges';
 import { INITIAL_STUDIO_STATE } from '../domain/defaults';
-import { lightPosition } from '../domain/geometry';
-import { PLATFORM } from '../domain/scene';
-import type { StudioState, SurfaceState } from '../domain/state';
+import { lightPosition, shadowPoint } from '../domain/geometry';
+import { reduce } from '../domain/reducer';
+import { PLATFORM, SCENE_OBJECTS } from '../domain/scene';
+import type { ChallengeId, StudioState, SurfaceState } from '../domain/state';
 import { StudioRenderer } from './StudioRenderer';
 import { lightUniformValues } from './shading/lightParameters';
 import { materialParameters } from './shading/materialParameters';
@@ -114,6 +119,15 @@ describe('StudioRenderer', () => {
     const mesh = scene.getObjectByName(name);
     if (!(mesh instanceof Mesh)) throw new Error(`Expected mesh ${name}`);
     return mesh;
+  }
+
+  function cueState(challengeId: ChallengeId) {
+    const state = reduce(
+      INITIAL_STUDIO_STATE,
+      { type: 'setMode', mode: 'challenge', challengeId },
+      0,
+    );
+    return reduce(reduce(state, { type: 'checkChallenge' }, 1), { type: 'checkChallenge' }, 2);
   }
 
   function pointer(type: string, x: number, y: number) {
@@ -354,6 +368,8 @@ describe('StudioRenderer', () => {
     const { x, z, radius } = CHALLENGE_SETUPS.shadowTarget.target;
     expect(ring.position).toMatchObject({ x, z });
     expect(ring.geometry.parameters.outerRadius).toBe(radius);
+    expect(ring.material).toBeInstanceOf(MeshBasicMaterial);
+    expect(ring.material.color.getHex()).toBe(0xffc56b);
     expect(ring.visible).toBe(false);
 
     const challenge = { ...INITIAL_STUDIO_STATE, mode: 'challenge' } as const;
@@ -370,6 +386,129 @@ describe('StudioRenderer', () => {
     studio.dispose();
     expect(disposeGeometry).toHaveBeenCalledOnce();
     expect(disposeMaterial).toHaveBeenCalledOnce();
+  });
+
+  it('draws and moves the shadow guide on demand and uses parallel rays for Sun', () => {
+    const studio = start(cueState('shadowTarget'));
+    const [scene] = draw();
+    const ray = scene.getObjectByName('cueShadowRay');
+    if (!(ray instanceof Line) || !(ray.material instanceof LineDashedMaterial)) {
+      throw new Error('Expected a dashed shadow ray');
+    }
+    expect(ray.material.color.getHex()).toBe(0x7cc4ff);
+    const dot = getMesh(scene, 'cueShadowHit');
+    const halo = getMesh(scene, 'cueTargetHalo');
+    const { x, z } = CHALLENGE_SETUPS.shadowTarget.target;
+    expect(halo.position).toMatchObject({ x, z });
+    expect(ray.parent?.visible).toBe(true);
+    expect(dot.visible).toBe(true);
+    const vertices = ray.geometry.getAttribute('position');
+    const distances = ray.geometry.getAttribute('lineDistance');
+    const centre = SCENE_OBJECTS.sphere.centre;
+
+    function assertRay(state: StudioState) {
+      const lamp = lightPosition(state.light);
+      const target = shadowPoint(state.light, centre);
+      if (!target) throw new Error('Expected the shadow to hit the ground');
+      const start = new Vector3().fromBufferAttribute(vertices, 0);
+      const end = new Vector3().fromBufferAttribute(vertices, 1);
+      const expectedStart = new Vector3(lamp.x, lamp.y, lamp.z);
+      if (state.light.type === 'directional') expectedStart.add(centre);
+      expect(start.distanceTo(expectedStart)).toBeCloseTo(0);
+      expect(end.distanceTo(new Vector3(target.x, PLATFORM.y, target.z))).toBeCloseTo(0);
+      expect(dot.position).toMatchObject(target);
+      expect(distances.getX(1)).toBeCloseTo(start.distanceTo(end));
+    }
+
+    const initial = cueState('shadowTarget');
+    assertRay(initial);
+    expect(frames.size).toBe(0);
+    const moved = reduce(
+      initial,
+      { type: 'setLightDirection', azimuthDeg: 100, elevationDeg: 50, source: 'ui' },
+      3,
+    );
+    studio.update(moved);
+    draw();
+    assertRay(moved);
+    const sun = reduce(moved, { type: 'setLightType', lightType: 'directional' }, 4);
+    studio.update(sun);
+    draw();
+    assertRay(sun);
+    studio.update({ ...sun, tutor: { ...sun.tutor } });
+    expect(frames.size).toBe(0);
+    studio.update(reduce(sun, { type: 'resetChallenge' }, 5));
+    draw();
+    expect(ray.parent?.visible).toBe(false);
+    expect(frames.size).toBe(0);
+  });
+
+  it('uses real state for cue visibility, draws the ghost and outline, and disposes guidance', () => {
+    const current = cueState('matchLight');
+    let currentState = current;
+    const studio = new StudioRenderer(canvas, {
+      ...callbacks,
+      getCurrentState: () => currentState,
+    });
+    renderer = studio;
+    studio.update(current);
+    const [scene] = draw();
+    const ghost = getMesh(scene, 'cueGhostLamp');
+    const outline = getMesh(scene, 'cueSphereOutline');
+    const beam = scene.getObjectByName('cueReferenceBeam');
+    const ray = scene.getObjectByName('cueShadowRay');
+    if (!(beam instanceof Line) || !(ray instanceof Line))
+      throw new Error('Expected guidance lines');
+    expect(ghost.parent?.visible).toBe(true);
+    expect(ghost.material.transparent).toBe(true);
+    expect(ghost.position).toMatchObject(
+      lightPosition(CHALLENGE_SETUPS.matchLight.reference.light),
+    );
+    const vertices = beam.geometry.getAttribute('position');
+    expect(new Vector3().fromBufferAttribute(vertices, 0).distanceTo(ghost.position)).toBeCloseTo(
+      0,
+    );
+    expect(new Vector3().fromBufferAttribute(vertices, 1).length()).toBe(0);
+    expect(outline.visible).toBe(false);
+
+    const preview = reduce(current, { type: 'setReferencePreview', on: true }, 3);
+    currentState = preview;
+    studio.update(displayedState(preview));
+    draw();
+    expect(ghost.parent?.visible).toBe(false);
+    currentState = current;
+    studio.update(current);
+    draw();
+    expect(ghost.parent?.visible).toBe(true);
+    // A change in only the real snapshot still schedules a cue redraw.
+    currentState = preview;
+    studio.update(current);
+    draw();
+    expect(ghost.parent?.visible).toBe(false);
+
+    currentState = cueState('reproduceSurface');
+    studio.update(currentState);
+    draw();
+    const sphere = getMesh(scene, 'sphere');
+    expect(outline.visible).toBe(true);
+    expect(outline.parent).toBe(sphere);
+    expect(outline.geometry).toBe(sphere.geometry);
+    expect(outline.material.side).toBe(BackSide);
+
+    const resources = [
+      ray,
+      beam,
+      ghost,
+      outline,
+      getMesh(scene, 'cueTargetHalo'),
+      getMesh(scene, 'cueShadowHit'),
+    ];
+    const disposals = resources.flatMap(({ geometry, material }) => [
+      vi.spyOn(geometry, 'dispose'),
+      vi.spyOn(material, 'dispose'),
+    ]);
+    studio.dispose();
+    for (const dispose of disposals) expect(dispose).toHaveBeenCalledTimes(1);
   });
 
   it('bounds the camera above the ground and restores its saved pose when the token changes', () => {

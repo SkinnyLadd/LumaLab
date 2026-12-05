@@ -16,6 +16,24 @@ Only observed facts. Update in every PR.
 - **T7 Adaptive tutor and T6 follow-up: merged in PR #8** (reviewed by Claude: `app:check` 185/185 and `app:e2e` 8/8 re-run with the moon cache off; BKT values in the screenshots checked by hand). The tutor tracks mastery, escalates hints, adapts light tolerances, flags three attempt patterns, and recommends the next challenge. Reproduce the surface is playable from the picker.
 - **T8a Frustration-aware help, accessibility, performance and offline: merged in PR #9** (reviewed by Claude: `app:check` 218/218 and `app:e2e` 10/10 re-run with the moon cache off. The first re-run failed lint only because Codex had left a stray build copy in the ignored `app/e2e/test-results/`; it passed after that copy was deleted).
 - **T8b Redesign (direction E) and onboarding: merged in PR #10** (reviewed by Claude: `app:check` 226/226 and `app:e2e` 11/11 re-run with the moon cache off; screenshots and the lighting plot's azimuth mapping reviewed). Next: T8c (contextual cues) and T10 (landing page), run in parallel. Hosting (T11) awaits the team's decision. T5b waits for the Legion result and the team's G1 decision.
+- **T8c Contextual teaching cues: implemented and verified in `feat/t8c-cues`, awaiting review.**
+
+## T8c
+
+The studio shows contextual guidance from the second failed check or a help offer in an unsolved challenge. Light edits move the shadow ray and keep the cue active until a pass, restart or other clearing event. The cue boundary lets the reducer preserve existing tutor history while requiring a fresh trigger after a restart. The Light or Surface panel labels the targeted controls and the existing polite studio region updates the cue text once per change. The Cue outline has 9.48:1 contrast against the page. The halo is static.
+
+The renderer uses the display snapshot for the scene and reads the real store snapshot through `getCurrentState` when it derives the cue in `update`. Reference preview hides guidance. The renderer redraws on demand and disposes the guidance with the scene.
+
+| Command | Observed result |
+| --- | --- |
+| `moon run app:check` | All seven tasks passed. Vitest passed 251/251 across 27 files. Lint, format, typecheck and production build passed. |
+| `moon run app:e2e` | 12/12 Chromium journeys passed. The new Shadow target journey verifies the first and second failures, the Light highlight and label, persistence through edits, clearing on pass, and zero console or page errors. |
+| Pinned Node 26.14.0 with Vite preview and headless Playwright Chromium | Three screenshots captured at a 1440 × 1000 viewport with reduced motion and ANGLE SwiftShader. Zero console or page errors. |
+| `git diff --check` | Passed. |
+
+Screenshots are in the ignored `app/e2e/test-results/t8c/` directory. `shadow-target.png` shows the blue dashed ray and hit dot left of the sphere, the halo around the amber target and the highlighted direction control. `match-light.png` shows the translucent reference lamp on the left and its faint beam toward the scene centre. The default framing clipped the reference lamp at this viewport, so this capture uses the existing orbit zoom. `reproduce-surface.png` shows the blue silhouette outside the selected sphere's amber band, with both surface controls highlighted.
+
+Headed browsers, screen reader speech, webcam and hardware GPU visuals and performance remain unverified. Codex implemented and tested T8c.
 
 ## T8b
 
