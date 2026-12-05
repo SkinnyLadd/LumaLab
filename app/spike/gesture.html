@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self'; media-src 'self' blob:; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+    />
+    <title>LumaLab gesture spike</title>
+    <link rel="stylesheet" href="/src/input/gesture/spike/spike.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Gesture gate</h1>
+      <section aria-labelledby="camera-heading">
+        <h2 id="camera-heading">Camera and light</h2>
+        <button id="camera" type="button">Start camera</button>
+        <p id="state" role="status">Camera off</p>
+        <div class="views">
+          <video id="preview" muted playsinline aria-label="Mirrored camera preview"></video>
+          <figure>
+            <canvas
+              id="plot"
+              width="360"
+              height="200"
+              aria-label="Light azimuth and elevation plot"
+            ></canvas>
+            <figcaption id="direction"></figcaption>
+          </figure>
+        </div>
+        <p id="performance">Page loop — FPS · Inference median — ms · 95th percentile — ms</p>
+      </section>
+      <section aria-labelledby="trials-heading">
+        <h2 id="trials-heading">Trial recorder</h2>
+        <ol>
+          <li>
+            On each machine, reload before each person and run 20 intentional trials in normal
+            light. Start with an open hand and press <strong>Start trial</strong>.
+          </li>
+          <li>
+            Pinch, move the marker at least 5°, then release. Move your open hand for one second and
+            check that the marker holds. Flag any unintended engage during the trial. Press
+            <strong>Finish trial</strong> even if the gesture failed.
+          </li>
+          <li>
+            Copy the results. Each machine needs at least 18/20 successes, zero drift and jumps, and
+            over 30 FPS. Note accidental engages.
+          </li>
+          <li>
+            Separately try denying permission, starting without a camera, tracking in poor light,
+            and starting and stopping repeatedly. In poor light or after deliberately moving out of
+            frame, check that the marker holds and a fresh open-hand-to-pinch transition is
+            required. Record what you observe.
+          </li>
+        </ol>
+        <div class="buttons">
+          <button id="trial" type="button" disabled>Start trial</button>
+          <button id="accidental" type="button" disabled>Flag accidental engage</button>
+          <button id="copy" type="button">Copy results</button>
+        </div>
+        <p id="counts"></p>
+        <p id="trial-status" role="status"></p>
+        <label for="result">Plain-text results</label>
+        <textarea id="result" rows="6" readonly></textarea>
+        <p id="copy-status" role="status"></p>
+      </section>
+    </main>
+    <script type="module" src="/src/input/gesture/spike/main.ts"></script>
+  </body>
+</html>

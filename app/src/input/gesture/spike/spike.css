@@ -1,0 +1,61 @@
+:root {
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+  color: #172634;
+  background: #f2f5f7;
+}
+
+main {
+  max-width: 54rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+section {
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid #c8d2d9;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+h2,
+figure {
+  margin: 0;
+}
+
+button,
+textarea {
+  font: inherit;
+}
+
+button {
+  margin-top: 0.5rem;
+  padding: 0.35rem 0.7rem;
+}
+
+.views,
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+video {
+  width: 240px;
+  max-width: 100%;
+  background: #172634;
+  transform: scaleX(-1);
+}
+
+canvas {
+  max-width: 100%;
+}
+
+textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+}
