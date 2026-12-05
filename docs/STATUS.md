@@ -7,9 +7,11 @@ Only observed facts. Update in every PR.
 - **T0 Repo foundation: done** (Claude, committed directly to `main` as the bootstrap, per team decision).
 - **T1 Domain core + store: merged in PR #1.** Includes scene and challenge setup data, light and shadow geometry, command arbitration, and the external store with a React selector hook.
 - **T2 Renderer greybox: merged in PR #2** (reviewed by Claude: `app:check` 57/57 and `app:e2e` 2/2 re-run with the moon cache off; headless-Chromium screenshots checked). The app opens a full-viewport studio with three primitives, a spotlight and marker, shadows, bounded orbit and zoom, and click selection. The renderer handles camera resets and time-based sweep playback from the store.
-- **T5a Gesture spike: implemented on `feat/t5a-gesture-spike`.** Human gesture gate pending on the T480 and the Legion.
+- **T3 Explore studio: merged in PR #3** (reviewed by Claude: `app:check` 85/85 and `app:e2e` 3/3 re-run with the moon cache off; headless-Chromium screenshots checked at desktop width and 200% zoom).
+- **T5a Gesture spike: merged in PR #4** (reviewed by Claude: `app:check` 82/82 and `app:e2e` 2/2 with the cache off). After merging `main` into the branch, the combined suite passed 110/110 in 4 of 5 runs and e2e passed 3/3. In the remaining run, `app:test` exited with code 1 after reporting 34 tests from 6 files, and that failure did not reproduce. The production build contains about 38 MB of unreferenced MediaPipe assets under `dist/mediapipe/`. T5b uses those assets, but they must be removed if G1 is cut.
 - Proposal draft: `docs/proposal/LumaLab_Proposal.docx` (title page + 3 pages, TNR 12, single spacing; page count checked by exporting through MS Word). **Team must rewrite it in their own words before submitting** (brief: >5% GenAI → −5).
-- **T3 Explore studio: implemented on `feat/t3-ui-shell`.** Review and the teammate vertical-slice gate are pending. T5a (gesture spike + gate) runs in parallel.
+- Gate runs are tracked in issue #5. On the T480, Ahsan reported an average of about 15 FPS on the gesture page, said the tracking felt smooth enough and found nothing else wrong. The Legion run is pending. The UI is functional but plain, so a UI and UX refinement pass is planned.
+- Next: T4 (shading models, finishes, light types) and T6 (challenges, reference preview, sweep controls), in parallel. T5b waits for the Legion result and the team's G1 decision.
 
 ## T3
 
@@ -32,7 +34,7 @@ Headed-browser input and visuals, screen reader speech, other browsers, physical
 2. Ask the teammate to select the cube, change the light direction and intensity, and reset the view. Let them choose how to do each action without coaching.
 3. Record whether they complete the sequence unassisted. Check for the cube's label and outline, visible lighting changes, and a restored camera with the teammate's light values preserved.
 
-**Result** — not run.
+**Result:** the formal gate is not run because no unfamiliar teammate has tried it yet. Ahsan checked the flow informally on 2026-12-05 and found it working, but described the UI as barebones. A later UI and UX pass is planned.
 
 ## T2 verification (Windows, 2026-12-05)
 
@@ -92,12 +94,16 @@ Notes:
 
 ## Gate results
 
-- Vertical-slice gate (Day 2): not run.
-- Gesture gate (Day 2): not run.
+- Vertical-slice gate (Day 2): an informal check by Ahsan worked. The unassisted teammate run is pending in issue #5.
+- Gesture gate (Day 2): **T480** averaged about 15 FPS, below the gate's more than 30 FPS criterion. Ahsan judged it smooth enough. Trial counts were not reported. **Legion** is pending. A G1 decision is open (see the T5a section).
 
 ## T5a gesture gate
 
-**Gate not run.** The spike runs from the dev server with a local MediaPipe model and CPU inference. Its light marker and trial totals live in the page. The production build has no spike entry point or camera integration. The model and WASM are copied as unreferenced static assets by Vite's public-directory handling. Attribution and hashes are in [ATTRIBUTION.md](ATTRIBUTION.md).
+**Gate partly run.** The T480 result is in the table below. The Legion run is pending.
+
+The T480 page loop averaged about 15 FPS. Inference runs synchronously on the main thread inside that loop, so if T5b integrated it unchanged, the studio's frame rate would likely drop by a similar amount while gesture is on. Before deciding G1, the team should look at the Legion numbers. If G1 goes ahead, T5b should try the GPU delegate and/or move inference off the main thread, then measure the studio's FPS with gesture enabled.
+
+The spike runs from the dev server with a local MediaPipe model and CPU inference. Its light marker and trial totals live in the page. The production build has no spike entry point or camera integration. The model and WASM are copied as unreferenced static assets by Vite's public-directory handling. Attribution and hashes are in [ATTRIBUTION.md](ATTRIBUTION.md).
 
 | Check | Observed result |
 | --- | --- |
@@ -118,5 +124,5 @@ Real webcam, representative lighting, physical GPU and hardware FPS on the T480 
 
 | Machine | Person | Trials passed/20 | Drift | Jumps | Accidental engages | FPS | Inference ms (median/p95) | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| T480 | | | | | | | | |
+| T480 | Ahsan | not reported | | | | ~15 (average) | | Reported in issue #5 as smooth enough, with nothing else wrong |
 | Legion | | | | | | | | |

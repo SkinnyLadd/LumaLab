@@ -2,7 +2,9 @@
 
 Owner: Codex unless marked. One ticket per branch/PR (`docs/CONVENTIONS.md`). **Code paths below are relative to `app/`.** Every ticket must pass `moon run app:check`, update `docs/STATUS.md`, and follow the contracts in `docs/ARCHITECTURE.md`. "Allowed paths" are where the ticket may write. Touching anything else needs a note in the PR explaining why.
 
-Parallelism: T2 starts once T1 is merged (it builds on T1's state, scene and geometry modules). T5a can run in parallel with T2/T3. T4, T5b and T6 can run in parallel after T3.
+Parallelism: T2 starts once T1 is merged (it builds on T1's state, scene and geometry modules). T5a can run in parallel with T2/T3. T4, T5b and T6 can run in parallel after T3. When T4 and T6 run in parallel, each puts its work in new files. Their edits to the shared files `StudioRenderer.ts` and `App.tsx` stay small, and Claude resolves any overlap at merge.
+
+Delegation: Claude dispatches implementation tickets to Codex through the Codex plugin. Codex implements and tests in a ticket worktree. Claude reviews, then commits, pushes and opens the PR. The workflow, PR template and merge rules are otherwise unchanged.
 
 | ID  | Title                                                                 | Day | Deps                        |
 | --- | --------------------------------------------------------------------- | --- | --------------------------- |
@@ -59,12 +61,14 @@ Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESL
 - **Goal:** team-style GLSL `ShaderMaterial` with flat/Gouraud/Phong (Blinn–Phong), PBR via standard material, matte/glossy parameters, spot/point/directional switching with consistent shadow behaviour; UI controls for shading/finish per selected object and light type.
 - **Allowed:** `src/graphics/**`, `src/ui/**` (surface/light-type controls), tests.
 - **Acceptance:** the three models are visibly distinct on the sphere (Gouraud highlight faceting at low tessellation vs smooth Phong); objects still cast shadows; shader maths commented; manual visual check recorded; unit tests for material-parameter mapping.
+- **Ownership with T6 in parallel:** shading code goes in `src/graphics/shading/**`, and the controls go in new `src/ui/` components. `StudioRenderer.ts` changes only to create and update materials and to switch light type, and `App.tsx` only to mount the new controls.
 
 ### T6 — Challenges, reference preview, resets, sweep
 
 - **Goal:** extend T1's challenge setups into full definitions (titles, instructions, checks) plus the `checkChallenge` command (ARCHITECTURE §8), Challenge mode UI (instructions, check button, result feedback, reset challenge), reference/current toggle, ground target marker, light-sweep play/pause controls with reduced-motion handling (renderer playback already exists from T2).
-- **Allowed:** `src/domain/challenges*`, `src/graphics/**`, `src/ui/**`, `e2e/**`.
+- **Allowed:** `src/domain/challenges*`, `src/domain/commands.ts` + `src/domain/reducer.ts` (the `checkChallenge` command only), `src/graphics/**`, `src/ui/**`, `src/app/**`, `src/input/keyboard*`, `e2e/**`.
 - **Acceptance:** unit tests for each check (pass/fail at tolerance boundaries, wraparound); reference toggle never mutates current state; manual light input stops the sweep; Playwright: complete `matchLight` via controls.
+- **Split with T4:** `reproduceSurface` can only be solved with T4's surface controls. T6 implements and unit-tests its check and reference data. The challenge picker offers only `shadowTarget` and `matchLight`, and a follow-up adds `reproduceSurface` to the picker and e2e once T4 and T6 are both merged. T6 also rounds displayed light values, since sweep ticks are fractional. It also lets global shortcuts work while a button has focus; only text-entry, range and radio controls keep their keys.
 
 ### T5b — Full gesture mode (only if gate passed)
 
@@ -80,7 +84,7 @@ Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESL
 
 ### T8 — Frustration help, onboarding, a11y, perf, offline → freeze
 
-- **Goal:** I3 per ARCHITECTURE §9; short dismissible orientation; accessibility pass (focus order, labels, contrast, zoom 200%, reduced motion); performance pass (FPS readout in dev, shadow-map/DPR tuning); verify an offline launch from the production build.
+- **Goal:** I3 per ARCHITECTURE §9; short dismissible orientation; **UI/UX refinement pass**, deferred until T4, T6 and T7 have added their panels so the team can design the whole layout once; accessibility pass (focus order, labels, contrast, zoom 200%, reduced motion); performance pass (FPS readout in dev, shadow-map/DPR tuning); verify an offline launch from the production build.
 - **Acceptance:** frustration triggers unit-tested with a fake clock; offline check and FPS numbers recorded for both machines; no console errors in the Playwright journeys.
 
 ### T9 — Evaluation kit + report/demo docs (Claude)
