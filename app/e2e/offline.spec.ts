@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('reloads the production studio and checks a challenge with only the preview server reachable', async ({
+test('loads both production pages and checks a studio challenge with only the preview reachable', async ({
   page,
   context,
   baseURL,
@@ -19,13 +19,31 @@ test('reloads the production studio and checks a challenge with only the preview
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Start exploring' }).click();
-  const canvas = page.getByRole('img', { name: /lit by a movable light/ });
-  await expect(canvas).toBeVisible();
+  const expectLocalFonts = () =>
+    expect
+      .poll(() => [...fonts])
+      .toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/\/lexend-latin-wght-normal-.*\.woff2$/),
+          expect.stringMatching(/\/atkinson-hyperlegible-next-latin-wght-normal-.*\.woff2$/),
+        ]),
+      );
+
   await context.route('**/*', (route) =>
     new URL(route.request().url()).origin === previewOrigin ? route.continue() : route.abort(),
   );
+
+  const landing = await page.goto('/');
+  expect(landing?.ok()).toBe(true);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Learn light by moving it.' }),
+  ).toBeVisible();
+  await expectLocalFonts();
+
+  await page.goto('studio/');
+  await page.getByRole('button', { name: 'Start exploring' }).click();
+  const canvas = page.getByRole('img', { name: /lit by a movable light/ });
+  await expect(canvas).toBeVisible();
 
   fonts.clear();
   const response = await page.reload();
@@ -35,14 +53,7 @@ test('reloads the production studio and checks a challenge with only the preview
   await page.getByRole('radio', { name: 'Challenges' }).check();
   await page.getByRole('button', { name: 'Check', exact: true }).click();
   await expect(page.getByRole('status', { name: 'Challenge result' })).toContainText('Failed');
-  await expect
-    .poll(() => [...fonts])
-    .toEqual(
-      expect.arrayContaining([
-        expect.stringMatching(/\/lexend-latin-wght-normal-.*\.woff2$/),
-        expect.stringMatching(/\/atkinson-hyperlegible-next-latin-wght-normal-.*\.woff2$/),
-      ]),
-    );
+  await expectLocalFonts();
   expect(remoteRequests).toEqual([]);
   expect(errors).toEqual([]);
 });
