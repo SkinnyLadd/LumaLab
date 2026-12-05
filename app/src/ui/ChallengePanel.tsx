@@ -6,14 +6,20 @@ import { useStudio } from '../store/useStudio';
 import { recommendChallenge } from '../tutor/adaptation';
 import { hintFor } from '../tutor/hints';
 import type { HelpReason } from '../tutor/types';
+import { CheckLimits } from './TutorPanel';
 
 const CHALLENGE_CHOICES = ['shadowTarget', 'matchLight', 'reproduceSurface'] as const;
+const CHALLENGE_SUBTITLES = {
+  shadowTarget: 'Land it in the ring.',
+  matchLight: 'Make the lights match.',
+  reproduceSurface: 'Match the sphere’s finish and shading.',
+} as const;
 const selectChallengeId = (state: StudioState) => state.challengeId;
 const selectResult = (state: StudioState) => state.challengeResult;
 const selectPreview = (state: StudioState) => state.referencePreview;
 const selectLastAttempt = (state: StudioState) => state.tutor.log.at(-1);
 const selectHelpOffer = (state: StudioState) => state.tutor.helpOffer;
-const selectMastery = (state: StudioState) => state.tutor.mastery;
+const selectTutor = (state: StudioState) => state.tutor;
 const selectCorrection = (state: StudioState) => state.tutor.revealedCorrection;
 
 const HELP_REASONS: Record<HelpReason, string> = {
@@ -28,7 +34,8 @@ export function ChallengePanel({ dispatch }: { dispatch: (command: Command) => v
   const showingReference = useStudio(selectPreview);
   const attempt = useStudio(selectLastAttempt);
   const helpOffer = useStudio(selectHelpOffer);
-  const mastery = useStudio(selectMastery);
+  const tutor = useStudio(selectTutor);
+  const { mastery } = tutor;
   const correction = useStudio(selectCorrection);
   const checkButton = useRef<HTMLButtonElement>(null);
   if (!challengeId) return null;
@@ -43,7 +50,7 @@ export function ChallengePanel({ dispatch }: { dispatch: (command: Command) => v
   }
 
   return (
-    <section className="challenge-panel" aria-labelledby="challenge-title">
+    <section className="challenge-panel" aria-labelledby="challenge-task">
       <label className="challenge-picker">
         Challenge
         <select
@@ -60,12 +67,17 @@ export function ChallengePanel({ dispatch }: { dispatch: (command: Command) => v
           ))}
         </select>
       </label>
-      <h3 id="challenge-title">{title}</h3>
-      <p>{instructions}</p>
+      <div className="challenge-brief">
+        <h2>
+          <span id="challenge-task">{title}</span>.{' '}
+          <span className="challenge-subtitle">{CHALLENGE_SUBTITLES[challengeId]}</span>
+        </h2>
+        <p>{instructions}</p>
+      </div>
       {reference && (
-        <fieldset>
+        <fieldset className="preview-options">
           <legend>Scene preview</legend>
-          <div className="object-options">
+          <div className="segments">
             {[false, true].map((on) => (
               <label className="object-option" key={String(on)}>
                 <input
@@ -80,9 +92,10 @@ export function ChallengePanel({ dispatch }: { dispatch: (command: Command) => v
           </div>
         </fieldset>
       )}
-      <div className="challenge-actions">
+      <div className="challenge-actions challenge-main-actions">
         <button
           type="button"
+          className="primary"
           ref={checkButton}
           aria-describedby="tutor-check-limits"
           onClick={() => dispatch({ type: 'checkChallenge' })}
@@ -94,13 +107,16 @@ export function ChallengePanel({ dispatch }: { dispatch: (command: Command) => v
           aria-describedby="reset-challenge-description"
           onClick={() => dispatch({ type: 'resetChallenge' })}
         >
-          Reset challenge
+          Start over
         </button>
       </div>
-      <p id="reset-challenge-description" className="panel-note">
+      <p id="reset-challenge-description" className="sr-only">
         Restore the challenge’s starting setup.
       </p>
-      <div>
+      <div id="tutor-check-limits" hidden>
+        <CheckLimits tutor={tutor} challengeId={challengeId} />
+      </div>
+      <div className="challenge-feedback">
         <div
           className="challenge-result"
           role="status"

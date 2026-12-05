@@ -1,50 +1,38 @@
-import type { StudioState } from '../domain/state';
 import type { StudioStore } from '../store/createStore';
 import { useStudio } from '../store/useStudio';
 import { formatLightValue } from './formatLightValue';
-import type { LightValue } from './formatLightValue';
+import { LightingPlot } from './LightingPlot';
 
-const LIGHT_CONTROLS = [
-  { key: 'azimuthDeg', label: 'Azimuth', unit: '°', min: 0, max: 359, step: 1, nudge: 1 },
-  { key: 'elevationDeg', label: 'Elevation', unit: '°', min: 10, max: 80, step: 1, nudge: 5 },
-  { key: 'intensity', label: 'Intensity', unit: '×', min: 0, max: 2, step: 0.05, nudge: 0.1 },
+const FADERS = [
+  { key: 'elevationDeg', label: 'Height', unit: '°', min: 10, max: 80, step: 1, nudge: 5 },
+  { key: 'intensity', label: 'Brightness', unit: '×', min: 0, max: 2, step: 0.05, nudge: 0.1 },
 ] as const;
 
-const selectLight = (state: StudioState) => state.light;
-const selectPreview = (state: StudioState) => state.referencePreview;
+type Fader = (typeof FADERS)[number]['key'];
 
 export function LightControls({ store }: { store: StudioStore }) {
-  const light = useStudio(selectLight);
-  const showingReference = useStudio(selectPreview);
+  const light = useStudio((state) => state.light);
+  const showingReference = useStudio((state) => state.referencePreview);
 
-  function setValue(key: LightValue, value: number) {
+  function setValue(key: Fader, value: number) {
     if (key === 'intensity') {
       store.dispatch({ type: 'setIntensity', intensity: value, source: 'ui' });
-      return;
+    } else {
+      store.dispatch({
+        type: 'setLightDirection',
+        azimuthDeg: store.getState().light.azimuthDeg,
+        elevationDeg: value,
+        source: 'ui',
+      });
     }
-
-    const { azimuthDeg, elevationDeg } = store.getState().light;
-    store.dispatch({
-      type: 'setLightDirection',
-      azimuthDeg: key === 'azimuthDeg' ? value : azimuthDeg,
-      elevationDeg: key === 'elevationDeg' ? value : elevationDeg,
-      source: 'ui',
-    });
   }
 
-  function nudgeValue(key: LightValue, delta: number) {
+  function nudgeValue(key: Fader, delta: number) {
     if (key === 'intensity') {
-      const { intensity } = store.getState().light;
-      setValue(key, Number((intensity + delta).toFixed(2)));
-      return;
+      setValue(key, Number((store.getState().light.intensity + delta).toFixed(2)));
+    } else {
+      store.dispatch({ type: 'nudgeLight', dAzimuthDeg: 0, dElevationDeg: delta, source: 'ui' });
     }
-
-    store.dispatch({
-      type: 'nudgeLight',
-      dAzimuthDeg: key === 'azimuthDeg' ? delta : 0,
-      dElevationDeg: key === 'elevationDeg' ? delta : 0,
-      source: 'ui',
-    });
   }
 
   return (
@@ -53,51 +41,56 @@ export function LightControls({ store }: { store: StudioStore }) {
       disabled={showingReference}
       aria-describedby={showingReference ? 'light-preview-description' : undefined}
     >
-      <legend>Light</legend>
+      <legend className="sr-only">Light direction and strength</legend>
       {showingReference && (
         <p id="light-preview-description" className="panel-note">
           Showing the reference. Switch back to Current to edit.
         </p>
       )}
-      {LIGHT_CONTROLS.map(({ key, label, unit, min, max, step, nudge }) => (
-        <div className="light-control" key={key}>
-          <div className="control-heading">
-            <label htmlFor={key}>{label}</label>
-            <span className="control-value">
-              {formatLightValue(key, light[key])}
-              {unit}
-            </span>
-          </div>
-          <div className="range-row">
-            <button
-              type="button"
-              aria-label={`Decrease ${label.toLowerCase()} by ${nudge}${unit}`}
-              onClick={() => nudgeValue(key, -nudge)}
-            >
-              −{nudge}
-              {unit}
-            </button>
-            <input
-              id={key}
-              type="range"
-              min={min}
-              max={max}
-              step={step}
-              value={light[key]}
-              aria-valuetext={`${formatLightValue(key, light[key])} ${unit === '°' ? 'degrees' : 'times'}`}
-              onChange={(event) => setValue(key, event.currentTarget.valueAsNumber)}
-            />
-            <button
-              type="button"
-              aria-label={`Increase ${label.toLowerCase()} by ${nudge}${unit}`}
-              onClick={() => nudgeValue(key, nudge)}
-            >
-              +{nudge}
-              {unit}
-            </button>
-          </div>
-        </div>
-      ))}
+      <div className="light-adjustments">
+        <LightingPlot store={store} />
+        {FADERS.map(({ key, label, unit, min, max, step, nudge }) => {
+          const value = formatLightValue(key, light[key]);
+          return (
+            <div className="light-fader" key={key}>
+              <label className="light-readout" htmlFor={key}>
+                {label}{' '}
+                <span aria-hidden="true">
+                  {value}
+                  {unit}
+                </span>
+              </label>
+              <button
+                className="fader-nudge"
+                type="button"
+                aria-label={`Increase ${label.toLowerCase()} by ${nudge}${unit}`}
+                onClick={() => nudgeValue(key, nudge)}
+              >
+                +
+              </button>
+              <input
+                id={key}
+                type="range"
+                min={min}
+                max={max}
+                step={step}
+                value={light[key]}
+                aria-orientation="vertical"
+                aria-valuetext={`${value} ${unit === '°' ? 'degrees' : 'times'}`}
+                onChange={(event) => setValue(key, event.currentTarget.valueAsNumber)}
+              />
+              <button
+                className="fader-nudge"
+                type="button"
+                aria-label={`Decrease ${label.toLowerCase()} by ${nudge}${unit}`}
+                onClick={() => nudgeValue(key, -nudge)}
+              >
+                −
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </fieldset>
   );
 }

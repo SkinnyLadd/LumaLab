@@ -13,7 +13,13 @@ const selectChallengeId = (state: StudioState) => state.challengeId;
 const selectLatestChallengeAttempt = (state: StudioState) =>
   state.tutor.log.findLast(({ challengeId }) => challengeId === state.challengeId);
 
-function CheckLimits({ tutor, challengeId }: { tutor: TutorState; challengeId: ChallengeId }) {
+export function CheckLimits({
+  tutor,
+  challengeId,
+}: {
+  tutor: TutorState;
+  challengeId: ChallengeId;
+}) {
   const tolerance = toleranceFor(tutor, challengeId);
   let limits: string;
   switch (challengeId) {
@@ -31,7 +37,7 @@ function CheckLimits({ tutor, challengeId }: { tutor: TutorState; challengeId: C
       limits = 'The next check requires an exact match for both shading and finish.';
       break;
   }
-  return <p id="tutor-check-limits">{limits}</p>;
+  return <p>{limits}</p>;
 }
 
 export function TutorPanel({
