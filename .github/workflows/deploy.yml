@@ -1,0 +1,58 @@
+name: Check and deploy
+
+# Builds the app with the pinned toolchain (.prototools) and deploys app/dist to
+# Cloudflare Pages. Pushes to main update production; same-repo pull requests
+# get a preview deployment named after their branch.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CLOUDFLARE_PROJECT: lumalab-studio
+
+jobs:
+  check-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # moon compares against the base branch, which a shallow clone lacks.
+          fetch-depth: 0
+
+      - name: Install proto, Node, pnpm and moon from .prototools
+        uses: moonrepo/setup-toolchain@v0
+        with:
+          auto-install: true
+
+      - name: Lint, format, typecheck, unit tests and production build
+        run: moon run app:check
+
+      # Forks never receive secrets, so only same-repo changes deploy.
+      - name: Deploy to Cloudflare Pages
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        id: deploy
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.171.0'
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          command: pages deploy app/dist --project-name=${{ env.CLOUDFLARE_PROJECT }} --branch=${{ github.head_ref || github.ref_name }} --commit-dirty=true
+
+      - name: Summary
+        if: steps.deploy.outcome == 'success'
+        run: |
+          echo "### Deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Deployment: ${{ steps.deploy.outputs.deployment-url }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Branch alias: ${{ steps.deploy.outputs.pages-deployment-alias-url }}" >> "$GITHUB_STEP_SUMMARY"

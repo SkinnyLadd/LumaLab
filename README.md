@@ -39,6 +39,17 @@ cd app && pnpm exec playwright install chromium    # once, for e2e tests
 
 Individual scripts are available inside `app/` as `pnpm <script>`. See `app/package.json`.
 
+## Deployment
+
+The site is a static build, with nothing running on a server. `.github/workflows/deploy.yml` installs the pinned toolchain, runs `moon run app:check`, and uploads `app/dist/` to the Cloudflare Pages project `lumalab-studio`:
+
+- Merges to `main` update production at https://lumalab-studio.pages.dev.
+- Each same-repo pull request gets a preview deployment named after its branch, linked from the PR's checks.
+
+The workflow needs two repository secrets: `CLOUDFLARE_API_TOKEN`, a token with the Account → Cloudflare Pages → Edit permission, and `CLOUDFLARE_ACCOUNT_ID`. Response headers live in `app/public/_headers`.
+
+Offline fallback (for example on demo day): run `moon run app:build`, then `pnpm preview` from `app/`, and open http://localhost:4173/.
+
 ## Docs
 
 - `docs/PROJECT_CONTEXT.md`: product scope and decisions
