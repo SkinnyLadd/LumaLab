@@ -2,10 +2,10 @@ import { lightPosition } from '../../domain/geometry';
 import { LIGHT_RADIUS } from '../../domain/scene';
 import type { LightState, LightType } from '../../domain/state';
 
-export const MAIN_LIGHT_COLOUR = 0xfff4df;
+export const MAIN_LIGHT_COLOUR = 0xffebce;
 export const SPOT_ANGLE = Math.PI / 4;
 export const SPOT_PENUMBRA = 0.65;
-export const FILL = { sky: 0xe6efff, ground: 0x9b95a4, intensity: 1.4 };
+export const FILL = { sky: 0xe6efff, ground: 0x8f8076, intensity: 1.35 };
 
 const LIGHT_INDEX = { spot: 0, point: 1, directional: 2 } satisfies Record<LightType, number>;
 
