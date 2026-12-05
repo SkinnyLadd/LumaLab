@@ -171,6 +171,7 @@ class StudioRenderer {
   constructor(
     canvas: HTMLCanvasElement,
     opts: {
+      getCurrentState?(): StudioState;
       onPick(id: ObjectId | null): void;
       onSweepTick(azimuthDeg: number): void;
       onError(e: RendererError): void;
@@ -186,7 +187,8 @@ class StudioRenderer {
 - Picking: raycast on pointer click (not drag: ignore if the pointer moved more than 4 px) → `onPick`. The renderer never dispatches commands itself.
 - WebGL2 unavailable or context lost → `onError`. The UI shows a readable error state.
 - Resize via `ResizeObserver`; DPR capped.
-- Reference preview: renders the challenge's reference light/surfaces instead of the current ones, using the same scene objects (no second renderer).
+- Reference preview uses the same scene objects. The app passes `displayedState(state)` to `update` and supplies the store's `getState` as `getCurrentState`. During `update`, drawing uses the display snapshot and `cueFor` uses the original snapshot. Usage without `getCurrentState` treats the drawing snapshot as current state too.
+- The renderer owns the cue geometry and materials. A cue change or lamp movement requests a frame through the existing on-demand loop. The static halo needs no animation frames, and scene disposal releases the cue resources along with the rest of the scene.
 
 ### Shading (`src/graphics/shading/`)
 
@@ -259,6 +261,7 @@ interface TutorState {
   helpCooldownUntil: number;
   solved: boolean; // pass recorded since starting or resetting the active challenge
   revealedCorrection: { challengeId: ChallengeId; text: string } | null;
+  cueBoundary: { attempt: Attempt | undefined; helpOffer: TutorState['helpOffer'] } | null;
 }
 interface Attempt {
   challengeId: ChallengeId;
@@ -272,7 +275,11 @@ interface Attempt {
 
 - **Mastery (I1).** The tutor starts every concept at 0.2 with hint levels at 0, an empty log and no misconception. BKT uses `{ pInit 0.2, pLearn 0.15, pSlip 0.1, pGuess 0.2 }` per concept. Each check updates every concept of the active challenge, treating `correct` as `result.passed`. The posterior accounts for the observed result, then the learning transition adds a chance to learn from the attempt.
 - **Adaptive tolerance (I1).** When every concept of the active challenge has mastery ≥ 0.8, its light tolerances tighten from 10° / 0.15 to 5° / 0.08. `groundRadius` stays at the visible ring radius. `checkChallenge` uses `toleranceFor(tutor, challengeId)` before updating mastery. Match the reference light records which values were in range for that check in `result.metrics`. The Tutor shows the next check's limits and explains any mastery-driven tightening. The Check button uses those limits as its accessible description.
-- **Hint ladder (I1).** `hintLevel[challengeId]` is the level that the *next* failed check will show. On a failed check, the reducer records that level on the attempt (`Attempt.hintLevel`), then raises the stored level by 1, up to a maximum of 2. A pass resets it to 0. The panel shows the hint for the latest attempt at the level recorded on it, built from `result.metrics`, so the first failure shows level 0 and the second shows level 1. Level 0 gives the concept, for example "Shadows fall on the side opposite the light." Level 1 gives a qualitative direction, such as "Move the light further around to the left" or "Lower the light". Level 2 gives the exact correction, which is the check's own `feedback`. There is no in-scene ghost cue.
+- **Hint ladder (I1).** `hintLevel[challengeId]` is the level that the *next* failed check will show. On a failed check, the reducer records that level on the attempt (`Attempt.hintLevel`), then raises the stored level by 1, up to a maximum of 2. A pass resets it to 0. The panel shows the hint for the latest attempt at the level recorded on it, built from `result.metrics`, so the first failure shows level 0 and the second shows level 1. Level 0 gives the concept, for example "Shadows fall on the side opposite the light." Level 1 gives a qualitative direction, such as "Move the light further around to the left" or "Lower the light". Level 2 gives the exact correction, which is the check's own `feedback`.
+- **Contextual teaching cues (T8c).** `cueFor(state)` selects guidance in an unsolved Challenge run when its latest check failed at recorded `hintLevel ≥ 1` or a new help offer is showing. A pass, Explore, and reference preview hide it. Returning to Current restores an eligible cue. `setMode` and `resetChallenge` mark any prior qualifying attempt and offer as the cue boundary, so the next cue needs a fresh qualifying check or offer. A new offer can use metrics from the last failed check for that challenge. Light and surface edits keep the cue and its control choices. The live ray follows the lamp. When an offer is the sole trigger, dismissing it hides the cue.
+  - Shadow target draws a dashed Cue ray through the sphere centre to the checked shadow point, with a dot and a static soft halo around the Sun target ring. For a directional lamp, the ray through the sphere stays parallel to the lamp-to-origin direction. The larger absolute angular error picks direction or height. A tie or absent metrics picks direction.
+  - Match the reference light shows a translucent lamp at the reference position and a faint dashed beam toward the scene centre. Its controls come from the recorded tolerance flags, with direction, height and brightness all cued before the first check. Reproduce the surface outlines the sphere and cues its mismatched shading or finish, with both cued before the first check.
+  - The relevant panel and controls show a Cue outline and a short visible label. The studio's polite live region updates the cue text when it appears or changes. Light readout updates leave the cue announcement text intact. The renderer receives both snapshots as described in §7.
 - **Misconceptions (I2).** Rules have the form `(log, challengeId) → { id, explanation } | null`. They are pure and evaluated after each check. The latest match is shown with its explanation. At least these three rules are required:
   1. `light-toward-shadow` (shadowTarget): across the last two failed attempts, the light's ground projection moved closer to the target while the shadow moved further from it.
   2. `intensity-for-direction` (matchLight): intensity changed between the last two failed attempts while intensity was already within tolerance and direction was not.

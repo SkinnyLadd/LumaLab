@@ -16,6 +16,7 @@ export const INITIAL_TUTOR_STATE: TutorState = {
   helpCooldownUntil: 0,
   solved: false,
   revealedCorrection: null,
+  cueBoundary: null,
 };
 
 export function updateMastery(prior: number, correct: boolean): number {

@@ -1,16 +1,41 @@
 import type { StudioStore } from '../store/createStore';
 import { useStudio } from '../store/useStudio';
+import type { LightControl } from '../tutor/cues';
 import { formatLightValue } from './formatLightValue';
 import { LightingPlot } from './LightingPlot';
 
 const FADERS = [
-  { key: 'elevationDeg', label: 'Height', unit: '°', min: 10, max: 80, step: 1, nudge: 5 },
-  { key: 'intensity', label: 'Brightness', unit: '×', min: 0, max: 2, step: 0.05, nudge: 0.1 },
+  {
+    key: 'elevationDeg',
+    control: 'height',
+    label: 'Height',
+    unit: '°',
+    min: 10,
+    max: 80,
+    step: 1,
+    nudge: 5,
+  },
+  {
+    key: 'intensity',
+    control: 'brightness',
+    label: 'Brightness',
+    unit: '×',
+    min: 0,
+    max: 2,
+    step: 0.05,
+    nudge: 0.1,
+  },
 ] as const;
 
 type Fader = (typeof FADERS)[number]['key'];
 
-export function LightControls({ store }: { store: StudioStore }) {
+export function LightControls({
+  store,
+  cueControls,
+}: {
+  store: StudioStore;
+  cueControls?: readonly LightControl[] | undefined;
+}) {
   const light = useStudio((state) => state.light);
   const showingReference = useStudio((state) => state.referencePreview);
 
@@ -48,11 +73,15 @@ export function LightControls({ store }: { store: StudioStore }) {
         </p>
       )}
       <div className="light-adjustments">
-        <LightingPlot store={store} />
-        {FADERS.map(({ key, label, unit, min, max, step, nudge }) => {
+        <LightingPlot store={store} guided={cueControls?.includes('direction') ?? false} />
+        {FADERS.map(({ key, control, label, unit, min, max, step, nudge }) => {
           const value = formatLightValue(key, light[key]);
           return (
-            <div className="light-fader" key={key}>
+            <div
+              className="light-fader"
+              key={key}
+              data-cued={cueControls?.includes(control) || undefined}
+            >
               <label className="light-readout" htmlFor={key}>
                 {label}{' '}
                 <span aria-hidden="true">

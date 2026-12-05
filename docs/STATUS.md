@@ -16,7 +16,8 @@ Only observed facts. Update in every PR.
 - **T7 Adaptive tutor and T6 follow-up: merged in PR #8** (reviewed by Claude: `app:check` 185/185 and `app:e2e` 8/8 re-run with the moon cache off; BKT values in the screenshots checked by hand). The tutor tracks mastery, escalates hints, adapts light tolerances, flags three attempt patterns, and recommends the next challenge. Reproduce the surface is playable from the picker.
 - **T8a Frustration-aware help, accessibility, performance and offline: merged in PR #9** (reviewed by Claude: `app:check` 218/218 and `app:e2e` 10/10 re-run with the moon cache off. The first re-run failed lint only because Codex had left a stray build copy in the ignored `app/e2e/test-results/`; it passed after that copy was deleted).
 - **T8b Redesign (direction E) and onboarding: merged in PR #10** (reviewed by Claude: `app:check` 226/226 and `app:e2e` 11/11 re-run with the moon cache off; screenshots and the lighting plot's azimuth mapping reviewed). Next: T8c (contextual cues) and T10 (landing page), run in parallel. Hosting (T11) awaits the team's decision. T5b waits for the Legion result and the team's G1 decision.
-- **T10 Landing page implemented on `feat/t10-landing`.** Pending review.
+- **T8c Contextual teaching cues: merged in PR #11** (reviewed by Claude: `app:check` 251/251 and `app:e2e` 12/12 re-run with the moon cache off; cue logic and screenshots reviewed).
+- **T10 Landing page: merged in PR (this one)** (reviewed by Claude; see the T10 section).
 
 ## T10
 
@@ -31,6 +32,23 @@ The landing page opens at `/` and links to the studio at `/studio/`. The pinned 
 | Pinned Node 26.14.0 with headless Playwright Chromium | Captured the hero at 1440 px at the start and midpoint, the first feature story and the full page at 320 px. Document width was 320 CSS px at both a 320 px viewport and actual 200% zoom at an effective viewport width of 320 CSS px. Keyboard focus on Source had a solid 2 px outline. |
 
 Vite reported 10.07 kB (3.57 kB gzip) for the landing JavaScript entry and 52.81 kB (16.86 kB gzip) for the studio entry. Both load the 218.92 kB React chunk (68.42 kB gzip). The studio also loads 190.89 kB of three.js core (51.40 kB gzip) and 372.47 kB of three.js WebGL and controls (88.39 kB gzip). Screenshots are in the ignored `app/e2e/test-results/t10/` directory. Other browsers, screen reader speech, physical GPU performance and webcam behavior remain unverified. Codex implemented and tested T10 from the approved Direction E design.
+
+## T8c
+
+The studio shows contextual guidance from the second failed check or a help offer in an unsolved challenge. Light edits move the shadow ray and keep the cue active until a pass, restart or other clearing event. The cue boundary lets the reducer preserve existing tutor history while requiring a fresh trigger after a restart. The Light or Surface panel labels the targeted controls and the existing polite studio region updates the cue text once per change. The Cue outline has 9.48:1 contrast against the page. The halo is static.
+
+The renderer uses the display snapshot for the scene and reads the real store snapshot through `getCurrentState` when it derives the cue in `update`. Reference preview hides guidance. The renderer redraws on demand and disposes the guidance with the scene.
+
+| Command | Observed result |
+| --- | --- |
+| `moon run app:check` | All seven tasks passed. Vitest passed 251/251 across 27 files. Lint, format, typecheck and production build passed. |
+| `moon run app:e2e` | 12/12 Chromium journeys passed. The new Shadow target journey verifies the first and second failures, the Light highlight and label, persistence through edits, clearing on pass, and zero console or page errors. |
+| Pinned Node 26.14.0 with Vite preview and headless Playwright Chromium | Three screenshots captured at a 1440 × 1000 viewport with reduced motion and ANGLE SwiftShader. Zero console or page errors. |
+| `git diff --check` | Passed. |
+
+Screenshots are in the ignored `app/e2e/test-results/t8c/` directory. `shadow-target.png` shows the blue dashed ray and hit dot left of the sphere, the halo around the amber target and the highlighted direction control. `match-light.png` shows the translucent reference lamp on the left and its faint beam toward the scene centre. The default framing clipped the reference lamp at this viewport, so this capture uses the existing orbit zoom. `reproduce-surface.png` shows the blue silhouette outside the selected sphere's amber band, with both surface controls highlighted.
+
+Headed browsers, screen reader speech, webcam and hardware GPU visuals and performance remain unverified. Codex implemented and tested T8c.
 
 ## T8b
 

@@ -9,15 +9,12 @@ import { createStore } from '../store/createStore';
 import { StudioStoreContext } from '../store/useStudio';
 import { TUTOR_TICK_MS } from '../tutor/help';
 import { ChallengePanel } from '../ui/ChallengePanel';
-import { LightControls } from '../ui/LightControls';
-import { LightTypeControls } from '../ui/LightTypeControls';
 import { ModeSwitch } from '../ui/ModeSwitch';
-import { ObjectSelection, ViewportSelection } from '../ui/ObjectSelection';
+import { ViewportSelection } from '../ui/ObjectSelection';
 import { Onboarding } from '../ui/Onboarding';
 import { ProgressDisclosure } from '../ui/ProgressDisclosure';
+import { StudioControls } from '../ui/StudioControls';
 import { StudioStatus } from '../ui/StudioStatus';
-import { SurfaceControls } from '../ui/SurfaceControls';
-import { SweepControl } from '../ui/SweepControl';
 import '@fontsource-variable/lexend';
 import '@fontsource-variable/atkinson-hyperlegible-next';
 import '../styles/tokens.css';
@@ -53,6 +50,7 @@ export function App() {
     // Let React commit the preparing state before starting WebGL setup.
     const timer = window.setTimeout(() => {
       const renderer = new StudioRenderer(canvas, {
+        getCurrentState: store.getState,
         onPick: (id) => store.dispatch({ type: 'selectObject', id }),
         onSweepTick: (azimuthDeg) =>
           store.dispatch({
@@ -135,19 +133,7 @@ export function App() {
             </div>
             <ChallengePanel dispatch={store.dispatch} />
           </figure>
-          <aside className="studio-controls" aria-label="Controls">
-            <section className="studio-panel" aria-labelledby="light-title">
-              <h2 id="light-title">Light</h2>
-              <LightControls store={store} />
-              <LightTypeControls dispatch={store.dispatch} />
-              <SweepControl store={store} />
-            </section>
-            <section className="studio-panel" aria-labelledby="surface-title">
-              <h2 id="surface-title">Surface</h2>
-              <ObjectSelection dispatch={store.dispatch} />
-              <SurfaceControls dispatch={store.dispatch} />
-            </section>
-          </aside>
+          <StudioControls store={store} />
         </main>
         <StudioStatus />
       </div>

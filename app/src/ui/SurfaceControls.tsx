@@ -2,6 +2,7 @@ import { useId } from 'react';
 import type { Command } from '../domain/commands';
 import type { StudioState } from '../domain/state';
 import { useStudio } from '../store/useStudio';
+import type { SurfaceControl } from '../tutor/cues';
 
 const SHADING_CHOICES = [
   { value: 'flat', label: 'Flat', description: 'Light each face separately.' },
@@ -19,7 +20,13 @@ const selectPreview = (state: StudioState) => state.referencePreview;
 const selectSurface = (state: StudioState) =>
   state.selectedObjectId === null ? null : state.surfaces[state.selectedObjectId];
 
-export function SurfaceControls({ dispatch }: { dispatch: (command: Command) => void }) {
+export function SurfaceControls({
+  dispatch,
+  cueControls,
+}: {
+  dispatch: (command: Command) => void;
+  cueControls?: readonly SurfaceControl[] | undefined;
+}) {
   const id = useStudio(selectObjectId);
   const surface = useStudio(selectSurface);
   const showingReference = useStudio(selectPreview);
@@ -45,7 +52,7 @@ export function SurfaceControls({ dispatch }: { dispatch: (command: Command) => 
         <>
           <fieldset>
             <legend>Shading</legend>
-            <div className="segments">
+            <div className="segments" data-cued={cueControls?.includes('shading') || undefined}>
               {SHADING_CHOICES.map(({ value, label, description }) => (
                 <label className="object-option" key={value}>
                   <input
@@ -67,7 +74,7 @@ export function SurfaceControls({ dispatch }: { dispatch: (command: Command) => 
           </fieldset>
           <fieldset>
             <legend>Finish</legend>
-            <div className="segments">
+            <div className="segments" data-cued={cueControls?.includes('finish') || undefined}>
               {FINISH_CHOICES.map(({ value, label, description }) => (
                 <label className="object-option" key={value}>
                   <input
