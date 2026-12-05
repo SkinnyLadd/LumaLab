@@ -7,8 +7,10 @@ fileGroups:
     - 'src/**/*'
     - 'index.html'
     - 'public/**/*'
+    - '!public/mediapipe/wasm/**/*'
   configs:
     - 'package.json'
+    - 'pnpm-lock.yaml'
     - 'tsconfig.json'
     - 'vite.config.ts'
     - 'eslint.config.js'
@@ -16,17 +18,24 @@ fileGroups:
     - 'playwright.config.ts'
 
 tasks:
+  gesture-assets:
+    command: 'node scripts/copy-gesture-wasm.mjs'
+    options:
+      cache: false
+
   dev:
     command: 'vite'
+    deps: ['gesture-assets']
     preset: 'server'
 
   lint:
-    command: 'eslint .'
-    inputs: ['@group(sources)', '@group(configs)', 'e2e/**/*']
+    command: 'eslint . --ignore-pattern public/mediapipe/wasm/'
+    inputs: ['@group(sources)', '@group(configs)', 'e2e/**/*', 'scripts/**/*']
 
   format:
     command: 'prettier --check .'
-    inputs: ['@group(sources)', '@group(configs)', 'e2e/**/*', '**/*.md']
+    inputs:
+      ['@group(sources)', '@group(configs)', 'e2e/**/*', 'scripts/**/*', 'spike/**/*', '**/*.md']
 
   typecheck:
     command: 'tsc --noEmit'
@@ -34,10 +43,12 @@ tasks:
 
   test:
     command: 'vitest run'
+    deps: ['gesture-assets']
     inputs: ['@group(sources)', '@group(configs)']
 
   build:
     command: 'vite build'
+    deps: ['gesture-assets']
     inputs: ['@group(sources)', '@group(configs)']
     outputs: ['dist']
 

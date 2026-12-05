@@ -7,6 +7,7 @@ Only observed facts. Update in every PR.
 - **T0 Repo foundation: done** (Claude, committed directly to `main` as the bootstrap, per team decision).
 - **T1 Domain core + store: merged in PR #1.** Includes scene and challenge setup data, light and shadow geometry, command arbitration, and the external store with a React selector hook.
 - **T2 Renderer greybox: merged in PR #2** (reviewed by Claude: `app:check` 57/57 and `app:e2e` 2/2 re-run with the moon cache off; headless-Chromium screenshots checked). The app opens a full-viewport studio with three primitives, a spotlight and marker, shadows, bounded orbit and zoom, and click selection. The renderer handles camera resets and time-based sweep playback from the store.
+- **T5a Gesture spike: implemented on `feat/t5a-gesture-spike`.** Human gesture gate pending on the T480 and the Legion.
 - Proposal draft: `docs/proposal/LumaLab_Proposal.docx` (title page + 3 pages, TNR 12, single spacing; page count checked by exporting through MS Word). **Team must rewrite it in their own words before submitting** (brief: >5% GenAI → −5).
 - **T3 Explore studio: implemented on `feat/t3-ui-shell`.** Review and the teammate vertical-slice gate are pending. T5a (gesture spike + gate) runs in parallel.
 
@@ -93,3 +94,29 @@ Notes:
 
 - Vertical-slice gate (Day 2): not run.
 - Gesture gate (Day 2): not run.
+
+## T5a gesture gate
+
+**Gate not run.** The spike runs from the dev server with a local MediaPipe model and CPU inference. Its light marker and trial totals live in the page. The production build has no spike entry point or camera integration. The model and WASM are copied as unreferenced static assets by Vite's public-directory handling. Attribution and hashes are in [ATTRIBUTION.md](ATTRIBUTION.md).
+
+| Check | Observed result |
+| --- | --- |
+| `moon run app:check` | All seven tasks passed, including lint, format, typecheck, 82/82 Vitest tests and the production build. |
+| `moon run app:e2e` | 2/2 production Chromium tests passed. |
+| `moon run app:dev -- --port 5175` and a separate headless Playwright smoke check | Port 5173 was occupied. On port 5175 Chromium loaded the model and classic WASM from localhost, ran inference with a synthetic camera on two starts, released the stream on stop and copied the plain-text summary. The page's policy blocked the SDK's attempted telemetry connections. No network requests went to a remote host. |
+| Production output inspection | `dist/spike/gesture.html` was absent. A search for `getUserMedia`, `HandLandmarker` and the gate title in the studio bundle and HTML returned no matches. |
+
+Real webcam, representative lighting, physical GPU and hardware FPS on the T480 and Legion remain unverified. The page measures its own loop under main-thread inference. The studio renderer runs separately from this spike, so these FPS describe the spike workload.
+
+### Protocol for the T480 and the Legion
+
+1. From the repo root, run `moon run app:dev` and open `http://localhost:5173/spike/gesture.html` in Chromium. If the port is occupied, run `moon run app:dev -- --port 5175` and use that port. Use an anonymised person ID and reload before each person to clear the recorder.
+2. In normal lighting, select **Start camera** and allow access. On each machine, run 20 intentional trials per person. Start with an open hand and select **Start trial**. Pinch, move the marker at least 5°, release, then move the open hand for one second to check for drift. Flag any unintended engage during the trial and select **Finish trial** after every attempt, including failures.
+3. Select **Copy results**. Record trial passes, drift and jumps, accidental engages, average page FPS and median/p95 inference time. Keep this summary for the normal-light trials before running the separate edge-case checks. The gate requires at least 18/20 passes on both machines, zero drift after release, zero jumps on reacquire and more than 30 FPS on both. Record accidental engages and observations in the table.
+4. In separate runs, deny camera permission and check the message. Restore permission, then disable or disconnect the camera and check the no-camera message. Try poor lighting and deliberately move the hand out of frame while pinched. The marker should hold until the person opens the hand and pinches again, with no jump. Start and stop repeatedly and check that the preview clears and the camera indicator turns off each time. Add the observed outcomes to Notes.
+5. The team decides whether the results justify T5b or cutting G1.
+
+| Machine | Person | Trials passed/20 | Drift | Jumps | Accidental engages | FPS | Inference ms (median/p95) | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| T480 | | | | | | | | |
+| Legion | | | | | | | | |
