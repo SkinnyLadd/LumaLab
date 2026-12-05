@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
+import { displayedState } from '../domain/challenges';
 import { INITIAL_STUDIO_STATE } from '../domain/defaults';
 import { reduce } from '../domain/reducer';
 import { StudioRenderer } from '../graphics/StudioRenderer';
 import type { RendererError } from '../graphics/StudioRenderer';
-import { keyToCommand } from '../input/keyboard';
+import { bindKeyboardShortcuts } from '../input/keyboardShortcuts';
 import { createStore } from '../store/createStore';
 import { StudioStoreContext } from '../store/useStudio';
+import { ChallengePanel } from '../ui/ChallengePanel';
 import { LightControls } from '../ui/LightControls';
 import { LightTypeControls } from '../ui/LightTypeControls';
+import { ModeSwitch } from '../ui/ModeSwitch';
 import { ObjectSelection, ViewportSelection } from '../ui/ObjectSelection';
 import { Shortcuts } from '../ui/Shortcuts';
 import { StudioStatus } from '../ui/StudioStatus';
 import { SurfaceControls } from '../ui/SurfaceControls';
+import { SweepControl } from '../ui/SweepControl';
 import '../styles/studio.css';
 
 export function App() {
@@ -41,7 +45,7 @@ export function App() {
           }),
         onError: setRendererState,
       });
-      const syncRenderer = () => renderer.update(store.getState());
+      const syncRenderer = () => renderer.update(displayedState(store.getState()));
       const unsubscribe = store.subscribe(syncRenderer);
       syncRenderer();
       dispose = () => {
@@ -57,33 +61,7 @@ export function App() {
     };
   }, [store]);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing) return;
-
-      const target = event.target;
-      const inFormControl =
-        target instanceof HTMLElement &&
-        (target.isContentEditable || !!target.closest('input, select, textarea, button, summary'));
-      const command = keyToCommand(
-        {
-          key: event.key,
-          altKey: event.altKey,
-          ctrlKey: event.ctrlKey,
-          metaKey: event.metaKey,
-          shiftKey: event.shiftKey,
-          inFormControl,
-        },
-        store.getState().light.intensity,
-      );
-      if (!command) return;
-
-      event.preventDefault();
-      store.dispatch(command);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [store]);
+  useEffect(() => bindKeyboardShortcuts(store), [store]);
 
   const error = typeof rendererState === 'object' ? rendererState : null;
   return (
@@ -91,7 +69,6 @@ export function App() {
       <main className="studio">
         <header className="studio-header">
           <h1>LumaLab</h1>
-          <p>Explore</p>
         </header>
         <div className="studio-layout">
           <figure className="studio-figure">
@@ -118,17 +95,24 @@ export function App() {
           </figure>
           <section className="studio-panel" aria-labelledby="controls-title">
             <h2 id="controls-title">Studio controls</h2>
+            <ModeSwitch dispatch={store.dispatch} />
+            <ChallengePanel dispatch={store.dispatch} />
             <ObjectSelection dispatch={store.dispatch} />
             <LightControls store={store} />
+            <SweepControl store={store} />
             <LightTypeControls dispatch={store.dispatch} />
             <SurfaceControls dispatch={store.dispatch} />
             <button
               className="reset-view"
               type="button"
+              aria-describedby="reset-view-description"
               onClick={() => store.dispatch({ type: 'resetView' })}
             >
               Reset view
             </button>
+            <p id="reset-view-description" className="panel-note">
+              Restore the camera’s starting view.
+            </p>
             <Shortcuts />
           </section>
           <StudioStatus />

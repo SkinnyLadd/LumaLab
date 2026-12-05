@@ -2,7 +2,6 @@ import type { Command } from '../domain/commands';
 
 interface ShortcutInput {
   key: string;
-  inFormControl?: boolean;
   altKey?: boolean;
   ctrlKey?: boolean;
   metaKey?: boolean;
@@ -10,9 +9,9 @@ interface ShortcutInput {
 }
 
 export function keyToCommand(input: ShortcutInput, intensity: number): Command | undefined {
-  const { key, inFormControl, altKey, ctrlKey, metaKey, shiftKey } = input;
+  const { key, altKey, ctrlKey, metaKey, shiftKey } = input;
   // Typing the literal "+" requires Shift on many keyboards.
-  if (inFormControl || altKey || ctrlKey || metaKey || (shiftKey && key !== '+')) return;
+  if (altKey || ctrlKey || metaKey || (shiftKey && key !== '+')) return;
 
   switch (key.toLowerCase()) {
     case 'arrowleft':

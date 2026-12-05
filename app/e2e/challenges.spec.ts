@@ -1,0 +1,119 @@
+import { expect, test } from '@playwright/test';
+import type { Locator } from '@playwright/test';
+
+// Run these software WebGL journeys in one worker to limit renderer contention.
+test.describe.configure({ mode: 'default' });
+
+async function setSlider(slider: Locator, target: number, min: number, max: number, step: number) {
+  const box = await slider.boundingBox();
+  if (!box) throw new Error('Expected a visible slider');
+  await slider.click({
+    position: { x: (box.width * (target - min)) / (max - min), y: box.height / 2 },
+  });
+  // A click gets close; native slider keys handle the remaining steps exactly.
+  const steps = Math.round((target - Number(await slider.inputValue())) / step);
+  for (let i = 0; i < Math.abs(steps); i++) {
+    await slider.press(steps > 0 ? 'ArrowRight' : 'ArrowLeft');
+  }
+  await expect(slider).toHaveValue(String(target));
+}
+
+let errors: string[];
+test.beforeEach(async ({ page }) => {
+  errors = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('pageerror', (error) => errors.push(error.message));
+});
+
+test.afterEach(() => expect(errors).toEqual([]));
+
+test('matches the reference light using the controls and keeps current values during preview', async ({
+  page,
+}) => {
+  // Allow time for three native slider adjustments after the preview comparison.
+  test.setTimeout(60_000);
+  await page.goto('/');
+  await expect(page.getByRole('img', { name: /3D studio with a sphere/ })).toBeVisible();
+  await page.getByRole('radio', { name: 'Challenges' }).check();
+  await page.getByRole('combobox', { name: 'Challenge' }).selectOption('matchLight');
+
+  const azimuth = page.getByRole('slider', { name: 'Azimuth' });
+  const elevation = page.getByRole('slider', { name: 'Elevation' });
+  const intensity = page.getByRole('slider', { name: 'Intensity' });
+  const result = page
+    .getByRole('region', { name: 'Match the reference light' })
+    .getByRole('status');
+  await page.getByRole('radio', { name: 'Reference' }).check();
+  await expect(azimuth).toBeDisabled();
+  await expect(azimuth).toHaveValue('45');
+  await expect(elevation).toHaveValue('45');
+  await expect(intensity).toHaveValue('1');
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(result).toContainText('Failed');
+  await page.getByRole('radio', { name: 'Current' }).check();
+  await expect(azimuth).toBeEnabled();
+
+  await setSlider(azimuth, 300, 0, 359, 1);
+  await setSlider(elevation, 30, 10, 80, 1);
+  await setSlider(intensity, 1.4, 0, 2, 0.05);
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await expect(result).toContainText('Passed');
+  await expect(result).toContainText('within the reference limits');
+
+  await page.getByRole('button', { name: 'Reset view' }).click();
+  await expect(azimuth).toHaveValue('300');
+  await expect(elevation).toHaveValue('30');
+  await expect(intensity).toHaveValue('1.4');
+  await page.getByRole('button', { name: 'Reset challenge' }).click();
+  await expect(azimuth).toHaveValue('45');
+  await expect(elevation).toHaveValue('45');
+  await expect(intensity).toHaveValue('1');
+  await expect(result).toBeEmpty();
+});
+
+test('moves the sphere shadow into the target using the light sliders', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('img', { name: /3D studio with a sphere/ })).toBeVisible();
+  await page.getByRole('radio', { name: 'Challenges' }).check();
+  const check = page.getByRole('button', { name: 'Check', exact: true });
+  const panel = page.getByRole('region', { name: 'Shadow target' });
+  const result = panel.getByRole('status');
+  await expect(panel).toContainText('ring on the ground');
+  await check.click();
+  await expect(result).toContainText('Failed');
+  await setSlider(page.getByRole('slider', { name: 'Azimuth' }), 200, 0, 359, 1);
+  await setSlider(page.getByRole('slider', { name: 'Elevation' }), 40, 10, 80, 1);
+  await check.click();
+  await expect(result).toContainText('Passed');
+  await expect(result).toContainText('inside the ring');
+});
+
+test('plays only on request with reduced motion and stops when a slider is changed', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.getByRole('img', { name: /3D studio with a sphere/ })).toBeVisible();
+  const play = page.getByRole('button', { name: 'Play sweep' });
+  const pause = page.getByRole('button', { name: 'Pause sweep' });
+  const azimuth = page.getByRole('slider', { name: 'Azimuth' });
+  const elevation = page.getByRole('slider', { name: 'Elevation' });
+  await expect(play).toBeVisible();
+  await expect(play).toHaveAccessibleDescription(
+    'The light only starts sweeping when you press Play.',
+  );
+  await expect(azimuth).toHaveValue('45');
+  await play.click();
+  await expect(pause).toBeVisible();
+  await expect(azimuth).not.toHaveValue('45');
+  await pause.click();
+  await expect(play).toBeVisible();
+  await play.click();
+  await expect(pause).toBeVisible();
+  await elevation.press('ArrowUp');
+  await expect(elevation).toHaveValue('46');
+  await expect(play).toBeVisible();
+  await expect(pause).toHaveCount(0);
+});

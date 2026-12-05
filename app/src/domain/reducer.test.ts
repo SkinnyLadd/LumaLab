@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHALLENGE_SETUPS } from './challenges';
+import type { Command } from './commands';
 import { INITIAL_STUDIO_STATE } from './defaults';
 import { reduce } from './reducer';
 import type { ChallengeResult, StudioState } from './state';
@@ -172,6 +173,21 @@ describe('light arbitration and sweep', () => {
     expect(paused.light).toEqual({ ...initial.light, azimuthDeg: 10 });
     expect(paused.sweep).toEqual({ ...playing.sweep, playing: false, startedAt: null });
   });
+
+  it.each([
+    { type: 'pauseSweep', azimuthDeg: 90 },
+    { type: 'setIntensity', intensity: 1.25, source: 'ui' },
+    { type: 'setMode', mode: 'challenge', challengeId: 'shadowTarget' },
+  ] satisfies Command[])('ignores late sweep ticks after $type stops playback', (command) => {
+    const stopped = reduce(sweeping, command, NOW);
+    const lateTick = {
+      type: 'setLightDirection',
+      azimuthDeg: 100,
+      elevationDeg: 45,
+      source: 'sweep',
+    } as const;
+    expect(reduce(stopped, lateTick, NOW + 10)).toBe(stopped);
+  });
 });
 
 describe('challenge modes', () => {
@@ -242,5 +258,39 @@ describe('challenge modes', () => {
 
   it('ignores resetChallenge in Explore', () => {
     expect(reduce(initial, { type: 'resetChallenge' }, NOW)).toBe(initial);
+  });
+
+  it('checks the current light even while previewing the reference, and ignores checks in Explore', () => {
+    const check = { type: 'checkChallenge' } as const;
+    expect(reduce(initial, check, NOW)).toBe(initial);
+    const wrong = reduce(matchLight, check, NOW);
+    expect(wrong.challengeResult).toMatchObject({ passed: false });
+    expect(wrong.light).toBe(matchLight.light);
+    expect(wrong.referencePreview).toBe(true);
+    const correct = { ...wrong, light: CHALLENGE_SETUPS.matchLight.reference.light };
+    expect(reduce(correct, check, NOW).challengeResult).toMatchObject({ passed: true });
+  });
+
+  it.each([
+    { type: 'setLightDirection', azimuthDeg: 70, elevationDeg: 30, source: 'ui' },
+    { type: 'nudgeLight', dAzimuthDeg: 5, dElevationDeg: 0, source: 'keyboard' },
+    { type: 'setIntensity', intensity: 1, source: 'ui' },
+    { type: 'setLightType', lightType: 'directional' },
+    { type: 'setShading', id: 'cube', shading: 'gouraud' },
+    { type: 'setFinish', id: 'sphere', finish: 'matte' },
+  ] satisfies Command[])('clears the result when $type changes the attempt', (command) => {
+    const checked = reduce(matchLight, { type: 'checkChallenge' }, NOW);
+    expect(checked.challengeResult).not.toBeNull();
+    expect(reduce(checked, command, NOW).challengeResult).toBeNull();
+  });
+
+  it('keeps the result on no-op edits and view-only changes', () => {
+    const sameIntensity = {
+      type: 'setIntensity',
+      intensity: matchLight.light.intensity,
+      source: 'ui',
+    } as const;
+    expect(reduce(matchLight, sameIntensity, NOW).challengeResult).toBe(result);
+    expect(reduce(matchLight, { type: 'resetView' }, NOW).challengeResult).toBe(result);
   });
 });

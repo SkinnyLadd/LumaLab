@@ -15,4 +15,5 @@ export type Command =
   | { type: 'playSweep' }
   | { type: 'pauseSweep'; azimuthDeg: number }
   | { type: 'resetView' }
-  | { type: 'resetChallenge' };
+  | { type: 'resetChallenge' }
+  | { type: 'checkChallenge' };

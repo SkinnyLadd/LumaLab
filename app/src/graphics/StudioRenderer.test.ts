@@ -4,6 +4,7 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   PointLight,
+  RingGeometry,
   Scene,
   ShaderMaterial,
   SpotLight,
@@ -13,6 +14,7 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHALLENGE_SETUPS } from '../domain/challenges';
 import { INITIAL_STUDIO_STATE } from '../domain/defaults';
 import { lightPosition } from '../domain/geometry';
 import { PLATFORM } from '../domain/scene';
@@ -336,6 +338,34 @@ describe('StudioRenderer', () => {
     pointer('pointermove', 425, 245);
     pointer('pointerup', 410, 245);
     expect(callbacks.onPick).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the ground ring only for Shadow target and disposes its resources', () => {
+    const studio = start();
+    const [scene] = draw();
+    const ring = scene.getObjectByName('shadowTargetRing');
+    if (!(ring instanceof Mesh) || !(ring.geometry instanceof RingGeometry)) {
+      throw new Error('Expected a ground ring');
+    }
+    const { x, z, radius } = CHALLENGE_SETUPS.shadowTarget.target;
+    expect(ring.position).toMatchObject({ x, z });
+    expect(ring.geometry.parameters.outerRadius).toBe(radius);
+    expect(ring.visible).toBe(false);
+
+    const challenge = { ...INITIAL_STUDIO_STATE, mode: 'challenge' } as const;
+    studio.update({ ...challenge, challengeId: 'shadowTarget' });
+    expect(ring.visible).toBe(true);
+    studio.update({ ...challenge, challengeId: 'matchLight' });
+    expect(ring.visible).toBe(false);
+    studio.update({ ...challenge, challengeId: 'shadowTarget' });
+    studio.update(INITIAL_STUDIO_STATE);
+    expect(ring.visible).toBe(false);
+
+    const disposeGeometry = vi.spyOn(ring.geometry, 'dispose');
+    const disposeMaterial = vi.spyOn(ring.material, 'dispose');
+    studio.dispose();
+    expect(disposeGeometry).toHaveBeenCalledOnce();
+    expect(disposeMaterial).toHaveBeenCalledOnce();
   });
 
   it('bounds the camera above the ground and restores its saved pose when the token changes', () => {

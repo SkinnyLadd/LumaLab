@@ -1,8 +1,8 @@
-import type { LightState, StudioState } from '../domain/state';
+import type { StudioState } from '../domain/state';
 import type { StudioStore } from '../store/createStore';
 import { useStudio } from '../store/useStudio';
-
-type LightValue = Exclude<keyof LightState, 'type'>;
+import { formatLightValue } from './formatLightValue';
+import type { LightValue } from './formatLightValue';
 
 const LIGHT_CONTROLS = [
   { key: 'azimuthDeg', label: 'Azimuth', unit: '°', min: 0, max: 359, step: 1, nudge: 1 },
@@ -11,9 +11,11 @@ const LIGHT_CONTROLS = [
 ] as const;
 
 const selectLight = (state: StudioState) => state.light;
+const selectPreview = (state: StudioState) => state.referencePreview;
 
 export function LightControls({ store }: { store: StudioStore }) {
   const light = useStudio(selectLight);
+  const showingReference = useStudio(selectPreview);
 
   function setValue(key: LightValue, value: number) {
     if (key === 'intensity') {
@@ -46,14 +48,23 @@ export function LightControls({ store }: { store: StudioStore }) {
   }
 
   return (
-    <fieldset className="light-controls">
+    <fieldset
+      className="light-controls"
+      disabled={showingReference}
+      aria-describedby={showingReference ? 'light-preview-description' : undefined}
+    >
       <legend>Light</legend>
+      {showingReference && (
+        <p id="light-preview-description" className="panel-note">
+          Showing the reference. Switch back to Current to edit.
+        </p>
+      )}
       {LIGHT_CONTROLS.map(({ key, label, unit, min, max, step, nudge }) => (
         <div className="light-control" key={key}>
           <div className="control-heading">
             <label htmlFor={key}>{label}</label>
             <span className="control-value">
-              {light[key]}
+              {formatLightValue(key, light[key])}
               {unit}
             </span>
           </div>
@@ -73,7 +84,7 @@ export function LightControls({ store }: { store: StudioStore }) {
               max={max}
               step={step}
               value={light[key]}
-              aria-valuetext={`${light[key]} ${unit === '°' ? 'degrees' : 'times'}`}
+              aria-valuetext={`${formatLightValue(key, light[key])} ${unit === '°' ? 'degrees' : 'times'}`}
               onChange={(event) => setValue(key, event.currentTarget.valueAsNumber)}
             />
             <button

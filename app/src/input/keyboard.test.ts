@@ -42,8 +42,6 @@ describe('keyToCommand', () => {
   });
 
   it.each([
-    { key: 'ArrowLeft', inFormControl: true },
-    { key: '2', inFormControl: true },
     { key: 'r', ctrlKey: true },
     { key: 'ArrowLeft', altKey: true },
     { key: '1', metaKey: true },

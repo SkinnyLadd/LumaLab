@@ -2,7 +2,10 @@ export function Shortcuts() {
   return (
     <details className="shortcuts">
       <summary>Keyboard shortcuts</summary>
-      <p>Use these shortcuts when focus is outside the controls.</p>
+      <p>
+        Sliders, radio buttons, lists, and text fields keep their own keys. Light shortcuts work in
+        Current view.
+      </p>
       <ul>
         <li>
           <span>
