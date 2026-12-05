@@ -76,11 +76,11 @@ Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESL
 - **Allowed:** `src/input/gesture/**`, `src/ui/**` (gesture panel), `src/domain/**` (gesture status/commands per contract), `src/app/**`.
 - **Acceptance:** all user-facing states reachable and labelled; denied/no camera handled; disabling stops tracks; conventional input cancels engagement; unit tests for arbitration; manual real-camera test recorded.
 
-### T7 — Tutor
+### T7 — Tutor (+ T6 follow-up)
 
-- **Goal:** learner model (BKT), attempt log, hint ladder, adaptive tolerance, next-challenge recommendation, misconception rules (at least the 3 in PROJECT_CONTEXT I2), persistence + "forget me", tutor panel UI.
-- **Allowed:** `src/tutor/**`, `src/ui/**` (tutor panel), `src/app/**`, `src/domain/**` (tutor commands only).
-- **Acceptance:** unit tests: BKT update maths against hand-computed values; each misconception rule fires on a scripted log and not on a control log; tolerance tightening thresholds; persistence round-trip and clear. UI shows why a hint/recommendation appeared.
+- **Goal:** ARCHITECTURE §9 I1 + I2. Learner model (BKT), attempt log, hint ladder, adaptive tolerance, next-challenge recommendation, the three misconception rules, persistence + "forget me", tutor panel UI. Also includes the T6 follow-up: add Reproduce the surface to the challenge picker with an e2e journey, disable the Light type and Surface controls while the reference is shown, and update the canvas description.
+- **Allowed:** `src/tutor/**`, `src/domain/**` (tutor slice, `tutorForget`/`tutorLoad`, `checkChallenge` tolerance + tutor update), `src/ui/**`, `src/app/**`, `src/styles/**`, `e2e/**`.
+- **Acceptance:** unit tests: BKT update maths against hand-computed values; each misconception rule fires on a scripted log and not on a control log; tolerance tightening thresholds; hint ladder levels; recommendation choice; persistence round-trip, corrupt data and clear. UI shows why a hint, misconception or recommendation appeared. Playwright: complete Reproduce the surface via the controls; a failed check shows a level 0 hint and a second failure shows level 1.
 
 ### T8 — Frustration help, onboarding, a11y, perf, offline → freeze
 

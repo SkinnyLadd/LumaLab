@@ -227,12 +227,36 @@ Checks (T6):
 
 ## 9. Tutor (`src/tutor/`, T7)
 
-- `LearnerModel`: per concept, BKT parameters `{pInit 0.2, pLearn 0.15, pSlip 0.1, pGuess 0.2}` (documented constants); `update(concept, correct) → P(mastery)`.
-- `AttemptLog`: last N `checkChallenge` attempts with the state snapshot, result and timestamp. Input for misconception rules and frustration signals.
-- `Misconception` rules: `(log, challenge) → {id, explanation} | null`. Pure and unit-tested with scripted logs.
-- Hint ladder: level 0–2 per challenge, advanced by failed checks; level 2 may request an in-scene cue (e.g. ghost marker) through state.
-- Frustration (I3): ≥3 failed checks within 60 s, ≥3 resets within 60 s, or 45 s idle in a challenge → help offer. Dismissible; each offer has a cooldown.
-- Persistence: `localStorage` key `lumalab.profile.v1` (mastery + calibration only, no raw logs). "Forget me" clears it.
+The tutor is pure logic in `src/tutor/`, and its state is a slice of `StudioState`, so the store remains the only global state. The reducer calls the tutor's pure functions. All tutor maths is unit-tested without React or three.js.
+
+```ts
+interface TutorState {
+  mastery: Record<Concept, number>; // P(mastered), BKT
+  hintLevel: Record<ChallengeId, 0 | 1 | 2>;
+  log: Attempt[]; // last 20 checks, in memory only
+  misconception: { id: string; explanation: string } | null; // from the latest check
+}
+interface Attempt {
+  challengeId: ChallengeId;
+  at: number;
+  light: LightState;
+  surfaces: Record<ObjectId, SurfaceState>;
+  result: ChallengeResult;
+}
+```
+
+- **Mastery (I1).** BKT is computed per concept with the documented constants `{ pInit 0.2, pLearn 0.15, pSlip 0.1, pGuess 0.2 }`. Each check updates every concept of the active challenge, treating `correct` as `result.passed`. The update is standard BKT: first the posterior given the observation, then the learning transition.
+- **Adaptive tolerance (I1).** When every concept of the active challenge has mastery ≥ 0.8, its light tolerances tighten from 10° / 0.15 to 5° / 0.08. `groundRadius` is the visible ring and never changes. `checkChallenge` uses `toleranceFor(tutor, challengeId)`. The challenge panel shows the tolerance in use and explains that it tightened because of mastery.
+- **Hint ladder (I1).** Each failed check raises that challenge's `hintLevel` by 1, up to a maximum of 2. A pass resets it to 0. The panel shows the hint for the current level, built from `result.metrics`. Level 0 gives the concept, for example "Shadows fall on the side opposite the light." Level 1 gives a qualitative direction, such as "Move the light further around to the left" or "Lower the light". Level 2 gives the exact correction, which is the check's own `feedback`. There is no in-scene ghost cue.
+- **Misconceptions (I2).** Rules have the form `(log, challengeId) → { id, explanation } | null`. They are pure and evaluated after each check. The latest match is shown with its explanation. At least these three rules are required:
+  1. `light-toward-shadow` (shadowTarget): across the last two failed attempts, the light's ground projection moved closer to the target while the shadow moved further from it.
+  2. `intensity-for-direction` (matchLight): intensity changed between the last two failed attempts while intensity was already within tolerance and direction was not.
+  3. `shading-for-highlight` (reproduceSurface): two or more consecutive failed attempts changed the sphere's shading model while its finish stayed wrong. The explanation: highlight strength comes from finish, and shading changes how lighting is interpolated.
+- **Recommendation (I1).** Pick the challenge whose concepts have the lowest mean mastery, excluding the active challenge when another remains, and show the reason, for example "Recommended: Match the reference light, because intensity mastery is 34%."
+- **Commands.** The reducer updates `tutor` inside `checkChallenge` by recording the attempt and updating mastery, the hint level and the misconception. `tutorForget` resets the slice to defaults. `tutorLoad { mastery }` applies a saved profile at start-up. Values that are not finite numbers in [0, 1] are ignored.
+- **Persistence.** The app layer saves `{ version: 1, mastery }` to `localStorage` key `lumalab.profile.v1` whenever mastery changes. It never saves raw logs. It loads the profile on start-up with `tutorLoad`. "Forget me" dispatches `tutorForget` and removes the key. Unreadable or corrupt data is ignored, and the app starts fresh.
+- **Panel UI.** Mastery is shown per concept as text and a bar, with the hint, any misconception explanation, the recommendation with its reason, and "Forget me". Each item says why it appeared.
+- **Frustration (I3, T8).** Help is offered after ≥3 failed checks within 60 s, ≥3 resets within 60 s, or 45 s idle in a challenge. The offer is dismissible, and each offer has a cooldown. This needs reset timestamps, which T8 adds.
 
 ## 10. Gesture (`src/input/gesture/`, T5)
 
