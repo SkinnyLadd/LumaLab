@@ -4,6 +4,7 @@ import { CHALLENGE_SETUPS } from '../domain/challenges';
 import { INITIAL_STUDIO_STATE } from '../domain/defaults';
 import type { StudioRenderer } from '../graphics/StudioRenderer';
 import * as studioStore from '../store/createStore';
+import { PROFILE_KEY, serializeProfile } from '../tutor/profile';
 import { App } from './App';
 
 const mockRenderer = vi.hoisted(() => ({
@@ -27,6 +28,7 @@ describe('App studio composition', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers();
+    window.localStorage.clear();
   });
 
   afterEach(() => {
@@ -316,7 +318,7 @@ describe('App studio composition', () => {
     );
   });
 
-  it('switches modes, offers two challenges, announces checks, and clears feedback on edits', () => {
+  it('switches modes, offers three challenges, announces checks, and clears feedback on edits', () => {
     render(<App />);
     expect(screen.getByRole('radio', { name: 'Explore' })).toBeChecked();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
@@ -327,7 +329,7 @@ describe('App studio composition', () => {
       within(picker)
         .getAllByRole('option')
         .map(({ textContent }) => textContent),
-    ).toEqual(['Shadow target', 'Match the reference light']);
+    ).toEqual(['Shadow target', 'Match the reference light', 'Reproduce the surface']);
     expect(screen.getByText(/ring on the ground/)).toBeVisible();
     expect(screen.queryByRole('radio', { name: 'Reference' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Play sweep' })).not.toBeInTheDocument();
@@ -336,7 +338,8 @@ describe('App studio composition', () => {
     const result = panel.getByRole('status');
     expect(result).toHaveAttribute('aria-live', 'polite');
     fireEvent.click(panel.getByRole('button', { name: 'Check' }));
-    expect(result).toHaveTextContent(/Failed.*Decrease azimuth/);
+    expect(result).toHaveTextContent(/Failed.*Hint 1 of 3.*Light direction moves the highlights/);
+    expect(result).not.toHaveTextContent('Decrease azimuth');
 
     fireEvent.change(screen.getByRole('slider', { name: 'Azimuth' }), { target: { value: '300' } });
     expect(result).toBeEmptyDOMElement();
@@ -376,9 +379,9 @@ describe('App studio composition', () => {
     expect(azimuth).toHaveValue('62');
     const plus = screen.getByRole('button', { name: 'Increase azimuth by 1°' });
     expect(plus).toBeDisabled();
-    expect(
-      screen.getByText('Showing the reference. Switch back to Current to edit.'),
-    ).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Light' })).toHaveAccessibleDescription(
+      'Showing the reference. Switch back to Current to edit.',
+    );
     const check = screen.getByRole('button', { name: 'Check' });
     check.focus();
     fireEvent.keyDown(check, { key: 'ArrowRight' });
@@ -389,6 +392,47 @@ describe('App studio composition', () => {
     expect(azimuth).toBeEnabled();
     expect(plus).toBeEnabled();
     expect(mockRenderer.update).toHaveBeenLastCalledWith(store.getState());
+  });
+
+  it('previews the reference sphere and locks surface and light type edits while allowing selection and view reset', () => {
+    render(<App />);
+    act(() => vi.advanceTimersByTime(0));
+    fireEvent.click(screen.getByRole('radio', { name: 'Challenges' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Challenge' }), {
+      target: { value: 'reproduceSurface' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Reference' }));
+    const resetView = screen.getByRole('button', { name: 'Reset view' });
+    resetView.focus();
+    fireEvent.keyDown(resetView, { key: '1' });
+    fireEvent.keyDown(resetView, { key: 'r' });
+    expect(screen.getByRole('radio', { name: 'Sphere' })).toBeChecked();
+    expect(mockRenderer.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        surfaces: {
+          ...INITIAL_STUDIO_STATE.surfaces,
+          sphere: { shading: 'flat', finish: 'matte' },
+        },
+        viewResetToken: 1,
+      }),
+    );
+
+    const groups = ['Surface', 'Light type'].map((name) => screen.getByRole('group', { name }));
+    for (const group of groups) {
+      expect(group).toHaveAccessibleDescription(
+        'Showing the reference. Switch back to Current to edit.',
+      );
+      for (const radio of within(group).getAllByRole('radio')) expect(radio).toBeDisabled();
+    }
+    expect(screen.getByRole('radio', { name: 'Phong' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Glossy' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Current' }));
+    for (const group of groups) {
+      for (const radio of within(group).getAllByRole('radio')) expect(radio).toBeEnabled();
+    }
+    expect(mockRenderer.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ surfaces: INITIAL_STUDIO_STATE.surfaces }),
+    );
   });
 
   it('separates restoring the camera from restarting the challenge', () => {
@@ -409,6 +453,68 @@ describe('App studio composition', () => {
       viewResetToken: 1,
       challengeResult: null,
     });
+  });
+
+  it('explains mastery, a recommendation and check limits, and forgets the saved profile', () => {
+    window.localStorage.setItem(
+      PROFILE_KEY,
+      serializeProfile({ direction: 0.8, intensity: 0.9, specular: 1, shading: 1 }),
+    );
+    render(<App />);
+    const tutor = within(screen.getByRole('region', { name: 'Tutor' }));
+    const direction = tutor.getByRole('meter', { name: 'Direction mastery' });
+    expect(direction).toHaveAttribute('aria-valuetext', '80%');
+    expect(direction).toHaveAccessibleDescription(/update when you check a challenge/);
+    expect(tutor.getByText('80%', { exact: true })).toBeVisible();
+    expect(tutor.getAllByRole('meter')).toHaveLength(4);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Challenges' }));
+    const recommendation = tutor.getByRole('button', { name: 'Start recommended challenge' });
+    expect(tutor.getByText('Match the reference light', { exact: true })).toBeVisible();
+    expect(recommendation).toHaveAccessibleDescription(/lowest estimated mastery.*85%/);
+    fireEvent.click(recommendation);
+    expect(screen.getByRole('combobox', { name: 'Challenge' })).toHaveValue('matchLight');
+    expect(screen.getByRole('button', { name: 'Check' })).toHaveAccessibleDescription(
+      /5°.*0.08×.*tightened because.*at least 80%/,
+    );
+
+    const forget = tutor.getByRole('button', { name: 'Forget me' });
+    expect(forget).toHaveAccessibleDescription(
+      /Clear the tutor’s attempt history and saved mastery/,
+    );
+    fireEvent.click(forget);
+    expect(tutor.getByRole('status')).toHaveTextContent(
+      'Tutor progress reset and saved profile removed.',
+    );
+    expect(direction).toHaveAttribute('aria-valuetext', '20%');
+    expect(window.localStorage.getItem(PROFILE_KEY)).toBeNull();
+    expect(tutor.getByText(/10°.*0.15×.*starting limits/)).toBeVisible();
+  });
+
+  it('shows why the hint and misconception appeared and clears them on a pass', () => {
+    render(<App />);
+    const tutor = within(screen.getByRole('region', { name: 'Tutor' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Challenges' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Challenge' }), {
+      target: { value: 'reproduceSurface' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Sphere' }));
+    const check = screen.getByRole('button', { name: 'Check' });
+    fireEvent.click(check);
+    expect(tutor.getByRole('heading', { name: 'Hint 1 of 3' })).toBeVisible();
+    expect(tutor.getByText('From your latest failed check in this challenge.')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Gouraud' }));
+    fireEvent.click(check);
+    expect(tutor.getByRole('heading', { name: 'Hint 2 of 3' })).toBeVisible();
+    expect(tutor.getByText('Based on your recent checks in Reproduce the surface.')).toBeVisible();
+    expect(tutor.getByText(/You changed shading.*finish still differed/)).toBeVisible();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Flat' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Matte' }));
+    fireEvent.click(check);
+    expect(tutor.queryByRole('heading', { name: /Hint/ })).not.toBeInTheDocument();
+    expect(tutor.queryByText(/You changed shading/)).not.toBeInTheDocument();
   });
 
   it('starts only from Play, pauses at the latest displayed control value, and reflects a manual stop', () => {
