@@ -47,6 +47,7 @@ describe('StudioRenderer', () => {
   const cancelFrame = vi.fn((id: number) => frames.delete(id));
   let canvas: HTMLCanvasElement;
   let renderer: StudioRenderer | undefined;
+  let onResize: () => void;
 
   beforeEach(() => {
     let nextFrame = 1;
@@ -62,6 +63,9 @@ describe('StudioRenderer', () => {
       class {
         observe = resize.observe;
         disconnect = resize.disconnect;
+        constructor(callback: () => void) {
+          onResize = callback;
+        }
       },
     );
     canvas = document.createElement('canvas');
@@ -420,11 +424,37 @@ describe('StudioRenderer', () => {
     expect(light.position.x).toBeCloseTo(3);
   });
 
+  it('coalesces visible edits, redraws for orbit and resize, and idles between changes', () => {
+    const studio = start();
+    draw();
+    expect(frames.size).toBe(0);
+    studio.update({
+      ...INITIAL_STUDIO_STATE,
+      tutor: { ...INITIAL_STUDIO_STATE.tutor, solved: true },
+    });
+    expect(frames.size).toBe(0);
+    studio.update({ ...INITIAL_STUDIO_STATE, selectedObjectId: 'cube' });
+    studio.update({ ...INITIAL_STUDIO_STATE, selectedObjectId: 'sphere' });
+    draw();
+    expect(frames.size).toBe(0);
+
+    pointer('pointerdown', 410, 245);
+    pointer('pointermove', 445, 220);
+    pointer('pointerup', 445, 220);
+    draw();
+    expect(frames.size).toBe(0);
+
+    onResize();
+    draw();
+    expect(frames.size).toBe(0);
+  });
+
   it('disposes the renderer, scene resources and subscriptions once and stops handling input', () => {
     const disposeControls = vi.spyOn(OrbitControls.prototype, 'dispose');
     const listeners = vi.spyOn(canvas, 'addEventListener');
     const studio = start();
     const [scene] = draw();
+    studio.update({ ...INITIAL_STUDIO_STATE, selectedObjectId: 'cube' });
     const sphere = scene.getObjectByName('sphere');
     if (!(sphere instanceof Mesh)) throw new Error('Expected sphere mesh');
     const disposeGeometry = vi.spyOn(sphere.geometry, 'dispose');

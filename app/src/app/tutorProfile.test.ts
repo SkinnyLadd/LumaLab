@@ -27,7 +27,7 @@ it('loads and saves only mastery, removes it on forget, and unsubscribes', () =>
   expect(forgetTutorProfile(store, getStorage)).toBe(true);
   expect(values.has(PROFILE_KEY)).toBe(false);
   expect(storage.setItem).toHaveBeenCalledTimes(1);
-  expect(store.getState().tutor).toBe(INITIAL_STUDIO_STATE.tutor);
+  expect(store.getState().tutor).toEqual({ ...INITIAL_STUDIO_STATE.tutor, lastActivityAt: 0 });
   unbind();
   store.dispatch({ type: 'checkChallenge' });
   expect(storage.setItem).toHaveBeenCalledTimes(1);
@@ -48,7 +48,7 @@ it.each(['unavailable getter', 'unavailable methods'])('learns with %s', (failur
   store.dispatch({ type: 'checkChallenge' });
   expect(store.getState().tutor.mastery.direction).toBeLessThan(0.2);
   expect(forgetTutorProfile(store, getStorage)).toBe(false);
-  expect(store.getState().tutor).toBe(INITIAL_STUDIO_STATE.tutor);
+  expect(store.getState().tutor).toEqual({ ...INITIAL_STUDIO_STATE.tutor, lastActivityAt: 0 });
   unbind();
 });
 

@@ -10,6 +10,12 @@ export const INITIAL_TUTOR_STATE: TutorState = {
   hintLevel: { shadowTarget: 0, matchLight: 0, reproduceSurface: 0 },
   log: [],
   misconception: null,
+  resets: [],
+  lastActivityAt: null,
+  helpOffer: null,
+  helpCooldownUntil: 0,
+  solved: false,
+  revealedCorrection: null,
 };
 
 export function updateMastery(prior: number, correct: boolean): number {

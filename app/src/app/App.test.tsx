@@ -335,7 +335,7 @@ describe('App studio composition', () => {
     expect(screen.queryByRole('button', { name: 'Play sweep' })).not.toBeInTheDocument();
     fireEvent.change(picker, { target: { value: 'matchLight' } });
     const panel = within(screen.getByRole('region', { name: 'Match the reference light' }));
-    const result = panel.getByRole('status');
+    const result = panel.getByRole('status', { name: 'Challenge result' });
     expect(result).toHaveAttribute('aria-live', 'polite');
     fireEvent.click(panel.getByRole('button', { name: 'Check' }));
     expect(result).toHaveTextContent(/Failed.*Hint 1 of 3.*Light direction moves the highlights/);
@@ -452,7 +452,37 @@ describe('App studio composition', () => {
       ...CHALLENGE_SETUPS.shadowTarget.start,
       viewResetToken: 1,
       challengeResult: null,
+      tutor: {
+        ...attempt.tutor,
+        lastActivityAt: expect.any(Number),
+        resets: [expect.any(Number)],
+        solved: false,
+      },
     });
+  });
+
+  it('ticks every five seconds in Challenge mode and clears the interval on exit and unmount', () => {
+    const createStore = vi.spyOn(studioStore, 'createStore');
+    const { unmount } = render(<App />);
+    const store = createStore.mock.results[0]?.value as studioStore.StudioStore | undefined;
+    if (!store) throw new Error('Expected the studio store');
+    const dispatch = vi.spyOn(store, 'dispatch');
+    const ticks = () => dispatch.mock.calls.filter(([command]) => command.type === 'tutorTick');
+
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(ticks()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('radio', { name: 'Challenges' }));
+    act(() => vi.advanceTimersByTime(4_999));
+    expect(ticks()).toHaveLength(0);
+    act(() => vi.advanceTimersByTime(5_001));
+    expect(ticks()).toHaveLength(2);
+    fireEvent.click(screen.getByRole('radio', { name: 'Explore' }));
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(ticks()).toHaveLength(2);
+    fireEvent.click(screen.getByRole('radio', { name: 'Challenges' }));
+    unmount();
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(ticks()).toHaveLength(2);
   });
 
   it('explains mastery, a recommendation and check limits, and forgets the saved profile', () => {

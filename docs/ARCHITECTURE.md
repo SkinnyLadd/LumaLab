@@ -92,7 +92,7 @@ interface StudioState {
   viewResetToken: number; // incremented by resetView; renderer resets its camera when it changes
   gesture: GestureStatus; // always 'off' until T5 adds the commands that change it
   challengeResult: ChallengeResult | null; // last check result
-  tutor: TutorState;
+  tutor: TutorState; // mastery, attempts and in-memory help state (see §9)
 }
 ```
 
@@ -120,6 +120,9 @@ type Command =
   | { type: 'resetView' }
   | { type: 'resetChallenge' }
   | { type: 'checkChallenge' }
+  | { type: 'tutorTick' }
+  | { type: 'dismissHelp' }
+  | { type: 'tutorRevealCorrection' }
   | { type: 'tutorForget' }
   | { type: 'tutorLoad'; mastery: Partial<Record<Concept, number>> };
 type InputSource = 'ui' | 'keyboard' | 'gesture' | 'sweep';
@@ -134,6 +137,7 @@ T5 may add gesture commands in its own ticket.
 - `setReferencePreview { on: true }` is ignored unless the active challenge has a `reference`. The UI locks light and surface controls and light shortcuts during preview. Object selection and `resetView` remain available.
 - `resetChallenge` and `checkChallenge` are no-ops in Explore mode. In Challenge mode, checking uses `toleranceFor` with the current mastery, stores the result, then records the attempt and updates the tutor.
 - `tutorLoad` applies valid concept mastery values to the tutor. `tutorForget` restores the tutor defaults.
+- `tutorTick`, `dismissHelp`, and `tutorRevealCorrection` have an effect only in Challenge mode. The app starts a 5 s tick interval when entering Challenge mode and clears it on exit or unmount. Dismiss sets the cooldown. Reveal checks the current work for feedback without recording an attempt.
 
 ### Arbitration rules (reducer-enforced)
 
@@ -239,6 +243,12 @@ interface TutorState {
   hintLevel: Record<ChallengeId, 0 | 1 | 2>; // next failed check
   log: Attempt[]; // last 20 checks, in memory only
   misconception: { id: string; explanation: string } | null; // from the latest check
+  resets: number[]; // newest 10 reset timestamps, oldest first
+  lastActivityAt: number | null; // current challenge's idle clock
+  helpOffer: { reason: 'failedChecks' | 'resets' | 'idle'; at: number } | null;
+  helpCooldownUntil: number;
+  solved: boolean; // pass recorded since starting or resetting the active challenge
+  revealedCorrection: { challengeId: ChallengeId; text: string } | null;
 }
 interface Attempt {
   challengeId: ChallengeId;
@@ -261,9 +271,10 @@ interface Attempt {
 - **Commands.** The reducer updates `tutor` inside `checkChallenge` by recording the attempt and updating mastery, the hint level and the misconception. `tutorForget` resets the slice to defaults. `tutorLoad { mastery }` applies a saved profile at start-up. Values that are not finite numbers in [0, 1] are ignored.
 - **Persistence.** The app loads `{ version: 1, mastery }` from `localStorage` key `lumalab.profile.v1` on start-up with `tutorLoad` and saves the four mastery values after changes. A corrupt profile leaves the initial estimates in place. An unavailable browser store still allows the tutor to learn during the session. "Forget me" dispatches `tutorForget` and removes the key. Attempts and hints live in memory.
 - **Panel UI.** Mastery is shown per concept as text and a bar, with the hint, any misconception explanation, the recommendation with its reason, and "Forget me". Each item says why it appeared.
-- **Frustration (I3, T8a).** Only behaviour signals are used, never camera or emotion data. The tutor slice gains `resets: number[]` (timestamps of `resetChallenge`, newest 10), `lastActivityAt`, `helpOffer: { reason: 'failedChecks' | 'resets' | 'idle'; at: number } | null` and `helpCooldownUntil`.
-  - Triggers, evaluated in the reducer with the command's `now`, in Challenge mode only, while no offer is showing and `now ≥ helpCooldownUntil`: ≥3 failed checks of the active challenge within 60 s; ≥3 resets within 60 s; or 45 s since `lastActivityAt` while the active challenge is unsolved. A pass marks the challenge solved (`tutor.solved: boolean` for the active challenge), so idle help can't appear after a pass, even if the learner keeps editing. `setMode` into a challenge and `resetChallenge` clear `solved`. Any user command updates `lastActivityAt`. Idle is detected by `tutorTick { }`, which the app dispatches every 5 s, and only in Challenge mode.
-  - The offer explains its reason in plain words and offers actions using existing commands: show the reference (when the challenge has one), try the recommended challenge, or show the exact correction now (`tutorRevealCorrection`). The reducer runs the active challenge's check on the *current* state with `toleranceFor`, and stores its `feedback` as `tutor.revealedCorrection: { challengeId, text } | null`. This is not an attempt: it doesn't touch the log, mastery or hint level. The panel shows it labelled "Exact correction (requested)". It works before any check. It is cleared by any light or surface change, `setMode`, `resetChallenge`, a check, or `tutorForget`. Dismissing or acting sends `dismissHelp`, which clears the offer and sets a 120 s cooldown. Leaving Challenge mode clears any offer. `tutorForget` resets everything.
+- **Frustration (I3, T8a).** Help uses behaviour signals. The reducer evaluates the command's `now` in Challenge mode while no offer is showing and `now ≥ helpCooldownUntil`. Three failed checks in the active challenge or three challenge resets within an inclusive 60 s window trigger an offer. When more than one reason applies, failed checks take priority, followed by resets and then idle time.
+  - A user command in Challenge mode updates `lastActivityAt`. Sweep updates, profile loading and ticks leave the activity timestamp alone. A `tutorTick` offers idle help after 45 s without activity while the active challenge is unsolved. A pass keeps the challenge solved through later edits and checks. Starting or resetting a challenge clears `solved`. `tutorForget` restores the tutor defaults and starts a fresh idle interval when a challenge is active.
+  - The offer gives its reason and lets the learner show the reference when available, try the recommendation, reveal the exact correction, or dismiss help. Every action sends `dismissHelp`, which clears the offer and sets a 120 s cooldown. Starting a challenge or leaving Challenge mode clears the current offer and preserves the cooldown.
+  - `tutorRevealCorrection` runs the active challenge's check against the current scene with `toleranceFor` and stores the feedback. It works before the first attempt and preserves the attempt log, mastery and hint levels. The challenge panel shows "Exact correction (requested)". A light or surface change, mode change, reset, check or `tutorForget` clears it.
 
 ## 10. Gesture (`src/input/gesture/`, T5)
 

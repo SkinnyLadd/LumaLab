@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { displayedState } from '../domain/challenges';
 import { INITIAL_STUDIO_STATE } from '../domain/defaults';
 import { reduce } from '../domain/reducer';
@@ -7,6 +7,7 @@ import type { RendererError } from '../graphics/StudioRenderer';
 import { bindKeyboardShortcuts } from '../input/keyboardShortcuts';
 import { createStore } from '../store/createStore';
 import { StudioStoreContext } from '../store/useStudio';
+import { TUTOR_TICK_MS } from '../tutor/help';
 import { ChallengePanel } from '../ui/ChallengePanel';
 import { LightControls } from '../ui/LightControls';
 import { LightTypeControls } from '../ui/LightTypeControls';
@@ -27,11 +28,19 @@ export function App() {
     createStore(INITIAL_STUDIO_STATE, reduce, () => performance.now()),
   );
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const mode = useSyncExternalStore(store.subscribe, () => store.getState().mode);
+  const [fps, setFps] = useState<number | null>(null);
   const [rendererState, setRendererState] = useState<'preparing' | 'ready' | RendererError>(
     'preparing',
   );
 
   useEffect(() => bindTutorProfile(store, getProfileStorage), [store]);
+
+  useEffect(() => {
+    if (mode !== 'challenge') return;
+    const timer = window.setInterval(() => store.dispatch({ type: 'tutorTick' }), TUTOR_TICK_MS);
+    return () => window.clearInterval(timer);
+  }, [mode, store]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -50,6 +59,7 @@ export function App() {
             source: 'sweep',
           }),
         onError: setRendererState,
+        ...(import.meta.env.DEV ? { onFrameRate: setFps } : {}),
       });
       const syncRenderer = () => renderer.update(displayedState(store.getState()));
       const unsubscribe = store.subscribe(syncRenderer);
@@ -95,6 +105,11 @@ export function App() {
                 <p className="viewport-message" role="alert">
                   {error.message}
                 </p>
+              )}
+              {import.meta.env.DEV && rendererState === 'ready' && (
+                <span className="viewport-fps" aria-hidden="true">
+                  {fps === null ? 'Renderer idle' : `${fps} FPS`}
+                </span>
               )}
             </div>
             <ViewportSelection />
