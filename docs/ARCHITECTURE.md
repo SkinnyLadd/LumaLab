@@ -290,3 +290,18 @@ interface Attempt {
 - UI: Vitest + jsdom for components with a mocked store; the renderer is mocked at the `StudioRenderer` boundary.
 - E2E: Playwright Chromium for key journeys (load, select, change light by slider/keyboard, complete a challenge, reset). WebGL runs in headless Chromium via software rendering; visual correctness is still checked manually.
 - Manual only (record results in STATUS): real visuals, real webcam, FPS on the T480 and the Legion, offline launch from a fresh browser session.
+
+## 12. Visual design (direction E)
+
+Approved on 2026-12-05 from the design canvas (https://claude.ai/artifact/ENF79UbBc3NfRL3uk4Rsfw, row "Direction E"). The studio and the landing page share one token file, `src/styles/tokens.css`.
+
+- **Colour.** The page is `#16181b`. Text is `#f2f2ef`, secondary text `#b9bdc2` and muted text `#8b9097` (≥ 5:1 on the page). Hairlines are `rgba(255,255,255,0.10)` and control outlines `rgba(255,255,255,0.14–0.22)`. **Sun** `#ffc56b` is the only accent and is used for light, the lamp and brightness. **Cue** `#7cc4ff` is used only for teaching cues. The scene objects are teal `#5fa8a3`, tan `#c9a27a` and lavender `#a990b8`. The 3D set is dark, with a warm pool of light on the floor.
+- **Type.** Fonts are self-hosted through `@fontsource-variable/lexend` and `@fontsource-variable/atkinson-hyperlegible-next` (OFL), so they make no network requests. Lexend at weight 500 with tight tracking (−0.03 to −0.05em) is used for headings, buttons, labels and readouts. Atkinson Hyperlegible Next is used for body copy and hints. Body text is 18 px, and nothing in the studio is under 15 px. Big headings use two lines, with the second line in muted grey and ending in a full stop. Text is sentence case, with no all-caps labels.
+- **Shape.** Panels have a hairline border and a 30 px radius, with no fills or shadows. Buttons are pills: the primary is filled `#f2f2ef` with dark text, the secondary is outlined. Choice groups are segmented pills, where the selected segment is filled.
+- **Studio layout.** The 3D view is the hero, in a hairline frame with a 30 px radius. The challenge sits in a glass bar inside the view, with the title, the hint, Check and Start over. The right column holds only two panels:
+  - *Light*: the lighting plot (a top-down wheel, also the azimuth control), vertical Height and Brightness faders with large readouts, and a Spot/Point/Sun selector.
+  - *Surface*: shading and finish as segmented pills, for the selected object.
+
+  The header holds the mode switch, a "Progress n%" pill that opens the mastery details, and "Guide" (onboarding). At narrow widths the panels stack.
+- **Motion.** The landing page uses normal browser scrolling. The hero stays pinned while the sun travels its arc as the visitor scrolls, and sections fade up once as they appear. With `prefers-reduced-motion`, nothing moves and the sun rests mid-arc. There is no scroll-smoothing library.
+

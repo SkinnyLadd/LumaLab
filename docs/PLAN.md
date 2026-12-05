@@ -18,7 +18,10 @@ Delegation: Claude dispatches implementation tickets to Codex through the Codex 
 | T5b | Full gesture mode (only if gate passed)                               | 3   | T3, T5a                     |
 | T7  | Tutor: learner model, hints, adaptive tolerance, misconceptions       | 4   | T6                          |
 | T8a | Frustration-aware help, a11y, perf, offline                          | 4   | T7                          |
-| T8b | Onboarding + UI/UX refinement → freeze                                | 4   | T8a                         |
+| T8b | Redesign (direction E) + onboarding                                   | 4   | T8a                         |
+| T8c | Contextual teaching cues                                              | 4   | T8b                         |
+| T10 | Landing page → freeze                                                 | 4   | T8b                         |
+| T11 | Hosting                                                               | 5   | T10                         |
 | T9  | Evaluation kit + report/demo docs (Claude)                            | 4–5 | T6                          |
 
 ---
@@ -89,11 +92,43 @@ Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESL
 - **Allowed:** `src/tutor/**`, `src/domain/**` (frustration signals and help-offer state/commands only), `src/ui/**`, `src/app/**`, `src/graphics/**` (performance only), `src/styles/**`, `vite.config.ts` (chunking only), `e2e/**`.
 - **Acceptance:** frustration triggers unit-tested with a fake clock (each trigger, the cooldown and dismissal); Playwright covers the help offer and an offline reload; no console errors; accessibility fixes listed; FPS numbers recorded for the T480 by a human.
 
-### T8b — Onboarding + UI/UX refinement (after the team picks its design tooling)
+### T8b — Redesign (direction E) + onboarding
 
-- **Goal:** a short, dismissible orientation and a whole-layout UI/UX pass over the finished panels. The team chooses the design direction and tools first.
+- **Goal:** apply ARCHITECTURE §12 to the studio, with no domain or behaviour changes:
+  - `src/styles/tokens.css` and self-hosted fonts;
+  - the 3D view as the hero, with the challenge glass bar inside it;
+  - the Light panel with a `LightingPlot` wheel (`role="slider"`, arrows, Home/End, `aria-valuetext`, drag with any pointer) and vertical faders;
+  - the Surface panel;
+  - a header with the mode switch, a Progress pill that opens the mastery details, and Guide;
+  - the dark set and warm floor light in the renderer (colour constants only);
+  - a dismissible three-step onboarding that can be reopened from Guide.
+- **Allowed:** `src/styles/**`, `src/ui/**`, `src/app/**`, `src/input/keyboardShortcuts.ts`, `src/graphics/createStudioScene.ts` and `src/graphics/shading/lightParameters.ts` (colours/fill only), `e2e/**`, `index.html`.
+- **Acceptance:**
+  - Every existing journey still passes, with updated locators.
+  - Plot keyboard and drag behaviour, faders and onboarding persistence are unit-tested.
+  - Screenshots at 1440 px, 320 px and 200% zoom.
+  - Contrast is measured.
+  - The offline test passes, with fonts bundled and no remote requests.
 
-**Feature freeze** after T8b.
+### T8c — Contextual teaching cues
+
+- **Goal:** pure `cueFor(state)` in `src/tutor/`. Cues are active from the second hint level (`hintLevel ≥ 1` on the latest attempt) or while a help offer shows, and they clear on a pass, `setMode` or `resetChallenge`.
+  - **Renderer guidance** (`src/graphics/createGuidance.ts`): a dashed cue-colour ray from the lamp through the object to `shadowPoint` and a halo on the target (shadowTarget); a ghost marker at the reference lamp (matchLight); a sphere outline (reproduceSurface).
+  - **Panels:** the relevant panel gets a cue outline and a short label ("Try turning the lamp").
+  - **Announcement:** announced once.
+  - **Docs:** ARCHITECTURE §9 updated.
+- **Acceptance:** `cueFor` tests for triggers and clearing; renderer mocks; an e2e check that two failures show the cue and a pass hides it.
+
+### T10 — Landing page
+
+- **Goal:** a Vite multi-page build, with the landing page at `/` (`index.html`, `src/landing/**`, no three.js) and the studio at `/studio/`. It follows the canvas "E: Landing page": a pinned hero where the scroll position drives the sun and shadows, four feature stories, a closing line and a footer. Uses normal scrolling and respects reduced motion.
+- **Acceptance:** Playwright `baseURL` and journeys use `/studio/`. A landing smoke test checks that the page loads, the CTA goes to the studio, there are no console errors and no remote requests. The landing bundle contains no three.js.
+
+### T11 — Hosting (after the team decides)
+
+- **Goal:** deploy the static build (both pages) from GitHub Actions to the chosen free host, with HTTPS. See STATUS for the decision.
+
+**Feature freeze** after T10.
 
 ### T9 — Evaluation kit + report/demo docs (Claude)
 
