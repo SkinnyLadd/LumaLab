@@ -1,4 +1,4 @@
-import { CHALLENGE_SETUPS } from './challenges';
+import { CHALLENGES, CHALLENGE_SETUPS, DEFAULT_TOLERANCE } from './challenges';
 import type { Command, InputSource } from './commands';
 import { clampElevation, clampIntensity, normaliseAzimuth } from './geometry';
 import type { LightState, StudioState } from './state';
@@ -27,10 +27,18 @@ function updateLight(
   const sweep = conventional ? stopSweep(state.sweep) : state.sweep;
   const gesture = conventional && state.gesture === 'engaged' ? 'ready' : state.gesture;
   if (light === state.light && sweep === state.sweep && gesture === state.gesture) return state;
-  return { ...state, light, sweep, gesture };
+  return {
+    ...state,
+    light,
+    sweep,
+    gesture,
+    challengeResult:
+      state.mode === 'challenge' && light !== state.light ? null : state.challengeResult,
+  };
 }
 
 export function reduce(state: StudioState, command: Command, now: number): StudioState {
+  if ('source' in command && command.source === 'sweep' && !state.sweep.playing) return state;
   switch (command.type) {
     case 'selectObject':
       if (command.id === state.selectedObjectId) return state;
@@ -61,6 +69,7 @@ export function reduce(state: StudioState, command: Command, now: number): Studi
       if (command.shading === state.surfaces[command.id].shading) return state;
       return {
         ...state,
+        challengeResult: state.mode === 'challenge' ? null : state.challengeResult,
         surfaces: {
           ...state.surfaces,
           [command.id]: { ...state.surfaces[command.id], shading: command.shading },
@@ -70,6 +79,7 @@ export function reduce(state: StudioState, command: Command, now: number): Studi
       if (command.finish === state.surfaces[command.id].finish) return state;
       return {
         ...state,
+        challengeResult: state.mode === 'challenge' ? null : state.challengeResult,
         surfaces: {
           ...state.surfaces,
           [command.id]: { ...state.surfaces[command.id], finish: command.finish },
@@ -98,8 +108,8 @@ export function reduce(state: StudioState, command: Command, now: number): Studi
       };
     }
     case 'setReferencePreview': {
-      const setup = state.challengeId && CHALLENGE_SETUPS[state.challengeId];
-      if (!setup || !setup.reference || command.on === state.referencePreview) return state;
+      const challenge = state.challengeId && CHALLENGES[state.challengeId];
+      if (!challenge || !challenge.reference || command.on === state.referencePreview) return state;
       return { ...state, referencePreview: command.on };
     }
     case 'playSweep':
@@ -122,5 +132,11 @@ export function reduce(state: StudioState, command: Command, now: number): Studi
     case 'resetChallenge':
       if (state.mode === 'explore' || !state.challengeId) return state;
       return { ...state, ...CHALLENGE_SETUPS[state.challengeId].start, challengeResult: null };
+    case 'checkChallenge':
+      if (state.mode === 'explore' || !state.challengeId) return state;
+      return {
+        ...state,
+        challengeResult: CHALLENGES[state.challengeId].check(state, DEFAULT_TOLERANCE),
+      };
   }
 }
