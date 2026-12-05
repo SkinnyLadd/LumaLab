@@ -13,6 +13,23 @@ Only observed facts. Update in every PR.
 - Gate runs are tracked in issue #5. On the T480, Ahsan reported an average of about 15 FPS on the gesture page, said the tracking felt smooth enough and found nothing else wrong. The Legion run is pending. The UI is functional but plain, so a UI and UX refinement pass is planned.
 - **T4 Shading models, finishes and light types: merged in PR #6** (reviewed by Claude: `app:check` 124/124 and `app:e2e` 4/4 re-run with the moon cache off; SwiftShader screenshots inspected).
 - **T6 Challenges, reference preview, resets and sweep: merged in PR #7** (reviewed by Claude: `app:check` 154/154 and `app:e2e` 7/7 re-run with the cache off after merging T4 in; merged-build screenshots checked). Next: T7 (tutor I1 + I2), which also covers the T6 follow-up: the `reproduceSurface` picker entry, locking the surface and light-type controls during preview, and the canvas description. T5b waits for the Legion result and the team's G1 decision.
+- **T7 Adaptive tutor and T6 follow-up: implemented on `feat/t7-tutor`**, pending review. The tutor tracks mastery, escalates hints, adapts light tolerances, flags three attempt patterns, and recommends the next challenge. Reproduce the surface is playable from the picker.
+
+## T7
+
+The first failed check shows a concept hint. The second gives a qualitative adjustment and subsequent failures give the check's exact correction. A pass resets that challenge's ladder. Match the reference light tightens to 5° and 0.08× when both concepts reach 80% mastery. The shadow ring uses its fixed radius. The browser saves mastery under `lumalab.profile.v1`. Forget me clears the saved profile and the tutor's in-memory estimates, hints and attempts.
+
+Reproduce the surface uses the sphere's Flat and Matte reference. Reference preview locks the Light, Light type and Surface controls and explains how to resume editing. Selection and view reset work in preview.
+
+| Command | Observed result |
+| --- | --- |
+| `moon run app:check` | All 7 tasks passed. Vitest passed 185/185 tests across 21 files. Prettier, ESLint, TypeScript and the production build passed. |
+| `moon run app:e2e` | 8/8 Chromium journeys passed on the production preview with zero console or page errors. They cover solving the surface challenge, hint escalation, visible mastery changes, reload persistence and Forget me. |
+| `moon run app:e2e` with a temporary capture spec | 9/9 passed. The capture ran in headless Chromium at 1440 × 1000 with ANGLE SwiftShader and zero console or page errors. |
+
+The ignored `app/e2e/test-results/t7-visual/` directory contains four screenshots. `tutor-after-failure.png` shows the surface concept hint and 18% estimates for specular highlights and shading. `tutor-after-pass.png` shows those two bars at 57% with the hint cleared. `surface-current.png` shows the selected smooth, glossy sphere with a concentrated highlight. `surface-reference.png` shows visible facets and a softer highlight. The preview keeps the orange selection outline and shows disabled editing controls with a return-to-Current explanation.
+
+Standalone proto invocations and an optional Moon formatter invocation returned “Unable to determine your home directory.” The required Moon checks and the Playwright capture completed. Vite still reports its existing bundle-size warning. Headed visuals, screen reader speech, webcam and hardware GPU behavior and performance are unverified. Codex implemented and tested T7 and the T6 follow-up.
 
 ## T6
 
