@@ -33,7 +33,7 @@ test('explore with the object list, light controls, and a keyboard shortcut', as
   await expect(elevation).toHaveValue('45');
   await expect(intensity).toHaveValue('1.1');
   await expect(page.locator('[aria-live="polite"]')).toHaveText(
-    `Selection Cube. Azimuth ${azimuthAfterKey}°, elevation 45°, intensity 1.1×.`,
+    `Selection Cube. Azimuth ${azimuthAfterKey}°, elevation 45°, intensity 1.10×.`,
   );
   expect(errors).toEqual([]);
 });
