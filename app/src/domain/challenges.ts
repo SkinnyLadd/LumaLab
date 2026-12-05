@@ -93,16 +93,26 @@ function checkLight({ light }: StudioState, tolerance: Tolerance): ChallengeResu
   const azimuthErrorDeg = angleDiff(light.azimuthDeg, reference.azimuthDeg);
   const elevationErrorDeg = reference.elevationDeg - light.elevationDeg;
   const intensityError = reference.intensity - light.intensity;
-  const metrics = { azimuthErrorDeg, elevationErrorDeg, intensityError };
+  const azimuthMatches = Math.abs(azimuthErrorDeg) <= tolerance.angleDeg;
+  const elevationMatches = Math.abs(elevationErrorDeg) <= tolerance.angleDeg;
+  // A slider value at the decimal tolerance can subtract to a few ulps above it.
+  const intensityMatches = Math.abs(intensityError) <= tolerance.intensity + Number.EPSILON;
+  const metrics = {
+    azimuthErrorDeg,
+    elevationErrorDeg,
+    intensityError,
+    azimuthMatches: Number(azimuthMatches),
+    elevationMatches: Number(elevationMatches),
+    intensityMatches: Number(intensityMatches),
+  };
   const feedback: string[] = [];
-  if (Math.abs(azimuthErrorDeg) > tolerance.angleDeg) {
+  if (!azimuthMatches) {
     feedback.push(adjustment('azimuth', azimuthErrorDeg, '°'));
   }
-  if (Math.abs(elevationErrorDeg) > tolerance.angleDeg) {
+  if (!elevationMatches) {
     feedback.push(adjustment('elevation', elevationErrorDeg, '°'));
   }
-  // A slider value at the decimal tolerance can subtract to a few ulps above it.
-  if (Math.abs(intensityError) > tolerance.intensity + Number.EPSILON) {
+  if (!intensityMatches) {
     feedback.push(adjustment('intensity', intensityError, '×'));
   }
   return {

@@ -8,7 +8,7 @@ test('explore with the object list, light controls, and a keyboard shortcut', as
   page.on('pageerror', (error) => errors.push(error.message));
 
   await page.goto('/');
-  await expect(page.getByRole('img', { name: /3D studio with a sphere/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /lit by a movable light/ })).toBeVisible();
   const cube = page.getByRole('radio', { name: 'Cube' });
   await cube.check();
   await expect(cube).toBeChecked();

@@ -1,3 +1,4 @@
+import type { Mastery } from '../tutor/types';
 import type { ChallengeId, Finish, LightType, Mode, ObjectId, ShadingModel } from './state';
 
 export type InputSource = 'ui' | 'keyboard' | 'gesture' | 'sweep';
@@ -16,4 +17,6 @@ export type Command =
   | { type: 'pauseSweep'; azimuthDeg: number }
   | { type: 'resetView' }
   | { type: 'resetChallenge' }
-  | { type: 'checkChallenge' };
+  | { type: 'checkChallenge' }
+  | { type: 'tutorForget' }
+  | { type: 'tutorLoad'; mastery: Partial<Mastery> };

@@ -2,16 +2,19 @@ import { CHALLENGES } from '../domain/challenges';
 import type { Command } from '../domain/commands';
 import type { StudioState } from '../domain/state';
 import { useStudio } from '../store/useStudio';
+import { hintFor } from '../tutor/hints';
 
-const CHALLENGE_CHOICES = ['shadowTarget', 'matchLight'] as const;
+const CHALLENGE_CHOICES = ['shadowTarget', 'matchLight', 'reproduceSurface'] as const;
 const selectChallengeId = (state: StudioState) => state.challengeId;
 const selectResult = (state: StudioState) => state.challengeResult;
 const selectPreview = (state: StudioState) => state.referencePreview;
+const selectLastAttempt = (state: StudioState) => state.tutor.log.at(-1);
 
 export function ChallengePanel({ dispatch }: { dispatch: (command: Command) => void }) {
   const challengeId = useStudio(selectChallengeId);
   const result = useStudio(selectResult);
   const showingReference = useStudio(selectPreview);
+  const attempt = useStudio(selectLastAttempt);
   if (!challengeId) return null;
   const { title, instructions, reference } = CHALLENGES[challengeId];
 
@@ -54,7 +57,11 @@ export function ChallengePanel({ dispatch }: { dispatch: (command: Command) => v
         </fieldset>
       )}
       <div className="challenge-actions">
-        <button type="button" onClick={() => dispatch({ type: 'checkChallenge' })}>
+        <button
+          type="button"
+          aria-describedby="tutor-check-limits"
+          onClick={() => dispatch({ type: 'checkChallenge' })}
+        >
           Check
         </button>
         <button
@@ -75,7 +82,12 @@ export function ChallengePanel({ dispatch }: { dispatch: (command: Command) => v
               <span aria-hidden="true">{result.passed ? '✓' : '✕'}</span>{' '}
               {result.passed ? 'Passed' : 'Failed'}
             </strong>
-            <p>{result.feedback}</p>
+            {result.passed && <p>{result.feedback}</p>}
+            {!result.passed && attempt?.result === result && (
+              <p>
+                Hint {attempt.hintLevel + 1} of 3. {hintFor(attempt)}
+              </p>
+            )}
           </>
         )}
       </div>

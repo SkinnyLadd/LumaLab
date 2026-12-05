@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { INITIAL_TUTOR_STATE } from '../tutor/learnerModel';
 import { CHALLENGE_SETUPS } from './challenges';
 import type { Command } from './commands';
 import { INITIAL_STUDIO_STATE } from './defaults';
@@ -28,6 +29,95 @@ const sourcedLightCommands = [
   { type: 'nudgeLight', dAzimuthDeg: 15, dElevationDeg: 25 },
   { type: 'setIntensity', intensity: 1.5 },
 ] as const;
+
+describe('tutor commands', () => {
+  const shadow = reduce(
+    initial,
+    { type: 'setMode', mode: 'challenge', challengeId: 'shadowTarget' },
+    NOW,
+  );
+  const check = { type: 'checkChallenge' } as const;
+
+  it('records the current attempt, time and shown level and updates only the relevant concept', () => {
+    const first = reduce(shadow, check, NOW);
+    expect(first.tutor.log).toEqual([
+      {
+        at: NOW,
+        challengeId: 'shadowTarget',
+        light: shadow.light,
+        surfaces: shadow.surfaces,
+        result: first.challengeResult,
+        hintLevel: 0,
+      },
+    ]);
+    expect(first.tutor.mastery).toEqual({
+      ...initial.tutor.mastery,
+      direction: expect.closeTo(0.17575757575757575, 12),
+    });
+    expect(first.tutor.hintLevel).toEqual({ shadowTarget: 1, matchLight: 0, reproduceSurface: 0 });
+    const second = reduce(first, check, NOW + 1);
+    expect(second.tutor.log.at(-1)?.hintLevel).toBe(1);
+    expect(second.tutor.hintLevel.shadowTarget).toBe(2);
+
+    const solution = { ...second, light: { ...second.light, azimuthDeg: 200, elevationDeg: 40 } };
+    const passed = reduce(solution, check, NOW + 2);
+    expect(passed.challengeResult?.passed).toBe(true);
+    expect(passed.tutor.hintLevel.shadowTarget).toBe(0);
+    expect(passed.tutor.mastery.direction).toBeGreaterThan(second.tutor.mastery.direction);
+  });
+
+  it('retains only the most recent 20 checks and caps the hint level', () => {
+    let state = shadow;
+    for (let at = 0; at < 22; at++) state = reduce(state, check, at);
+    expect(state.tutor.log).toHaveLength(20);
+    expect(state.tutor.log[0]?.at).toBe(2);
+    expect(state.tutor.log.at(-1)?.at).toBe(21);
+    expect(state.tutor.log.at(-1)?.hintLevel).toBe(2);
+    expect(state.tutor.hintLevel.shadowTarget).toBe(2);
+  });
+
+  it('checks with the pre-observation tolerance even when the result changes mastery', () => {
+    const start = reduce(
+      initial,
+      { type: 'setMode', mode: 'challenge', challengeId: 'matchLight' },
+      NOW,
+    );
+    const state = {
+      ...start,
+      light: { ...start.light, azimuthDeg: 307, elevationDeg: 30, intensity: 1.5 },
+    };
+    expect(reduce(state, check, NOW).challengeResult?.passed).toBe(true);
+    const loaded = reduce(
+      state,
+      { type: 'tutorLoad', mastery: { direction: 0.8, intensity: 0.8 } },
+      NOW,
+    );
+    const checked = reduce(loaded, check, NOW);
+    expect(checked.tutor.mastery.direction).toBeLessThan(0.8);
+    expect(checked.challengeResult).toMatchObject({
+      passed: false,
+      metrics: { azimuthMatches: 0, elevationMatches: 1, intensityMatches: 0 },
+    });
+  });
+
+  it('ignores invalid loaded values and forgets mastery, hints and attempts', () => {
+    const checked = reduce(shadow, check, NOW);
+    const loaded = reduce(
+      checked,
+      {
+        type: 'tutorLoad',
+        mastery: { direction: NaN, intensity: 1.1, specular: -0.1, shading: 0.5 },
+      },
+      NOW,
+    );
+    expect(loaded.tutor).toEqual({
+      ...checked.tutor,
+      mastery: { ...checked.tutor.mastery, shading: 0.5 },
+    });
+    const forgotten = reduce(loaded, { type: 'tutorForget' }, NOW);
+    expect(forgotten).toEqual({ ...loaded, tutor: INITIAL_TUTOR_STATE });
+  });
+});
 
 describe('studio commands', () => {
   it('starts in Explore with the documented light, surfaces and no automatic sweep', () => {

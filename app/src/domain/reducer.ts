@@ -1,4 +1,7 @@
-import { CHALLENGES, CHALLENGE_SETUPS, DEFAULT_TOLERANCE } from './challenges';
+import { toleranceFor } from '../tutor/adaptation';
+import { recordAttempt } from '../tutor/attempts';
+import { INITIAL_TUTOR_STATE, loadMastery } from '../tutor/learnerModel';
+import { CHALLENGES, CHALLENGE_SETUPS } from './challenges';
 import type { Command, InputSource } from './commands';
 import { clampElevation, clampIntensity, normaliseAzimuth } from './geometry';
 import type { LightState, StudioState } from './state';
@@ -132,11 +135,23 @@ export function reduce(state: StudioState, command: Command, now: number): Studi
     case 'resetChallenge':
       if (state.mode === 'explore' || !state.challengeId) return state;
       return { ...state, ...CHALLENGE_SETUPS[state.challengeId].start, challengeResult: null };
-    case 'checkChallenge':
+    case 'checkChallenge': {
       if (state.mode === 'explore' || !state.challengeId) return state;
+      const { challengeId, tutor } = state;
+      const result = CHALLENGES[challengeId].check(state, toleranceFor(tutor, challengeId));
       return {
         ...state,
-        challengeResult: CHALLENGES[state.challengeId].check(state, DEFAULT_TOLERANCE),
+        challengeResult: result,
+        tutor: recordAttempt(state, challengeId, result, now),
       };
+    }
+    case 'tutorForget':
+      return state.tutor === INITIAL_TUTOR_STATE ? state : { ...state, tutor: INITIAL_TUTOR_STATE };
+    case 'tutorLoad': {
+      const mastery = loadMastery(state.tutor.mastery, command.mastery);
+      return mastery === state.tutor.mastery
+        ? state
+        : { ...state, tutor: { ...state.tutor, mastery } };
+    }
   }
 }

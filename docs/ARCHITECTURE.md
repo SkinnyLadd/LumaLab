@@ -92,10 +92,11 @@ interface StudioState {
   viewResetToken: number; // incremented by resetView; renderer resets its camera when it changes
   gesture: GestureStatus; // always 'off' until T5 adds the commands that change it
   challengeResult: ChallengeResult | null; // last check result
+  tutor: TutorState;
 }
 ```
 
-Defaults are in `src/domain/defaults.ts`: light az 45°, el 45°, intensity 1, spot; all surfaces `phong`/`glossy`; mode `explore`; nothing selected.
+Defaults are in `src/domain/defaults.ts`. The studio starts in Explore with no selection, light azimuth 45°, elevation 45°, intensity 1, Spot, and Phong/Glossy on all surfaces. Tutor defaults are defined in §9.
 
 **Camera state is owned by the renderer** (OrbitControls), not by the store. The store only holds `viewResetToken`. Reset view never touches light or surfaces.
 
@@ -118,18 +119,21 @@ type Command =
   | { type: 'pauseSweep'; azimuthDeg: number }
   | { type: 'resetView' }
   | { type: 'resetChallenge' }
-  | { type: 'checkChallenge' };
+  | { type: 'checkChallenge' }
+  | { type: 'tutorForget' }
+  | { type: 'tutorLoad'; mastery: Partial<Record<Concept, number>> };
 type InputSource = 'ui' | 'keyboard' | 'gesture' | 'sweep';
 ```
 
-T5 and T7 may add commands (`gesture*`, `tutor*`) in their own tickets, documented here.
+T5 may add gesture commands in its own ticket.
 
 ### Mode semantics
 
 - `setMode { mode: 'challenge', challengeId }`: sets `mode`/`challengeId`, applies that challenge's `start` light and surfaces, clears `challengeResult`, sets `referencePreview` false and stops the sweep. Without `challengeId` it is a no-op.
 - `setMode { mode: 'explore' }`: `challengeId` null, `referencePreview` false, `challengeResult` null; light and surfaces are kept.
-- `setReferencePreview { on: true }` is ignored unless the active challenge has a `reference`.
-- `resetChallenge` and `checkChallenge` are no-ops in explore mode. In Challenge mode, checking stores the active challenge's result for the current attempt with `DEFAULT_TOLERANCE`.
+- `setReferencePreview { on: true }` is ignored unless the active challenge has a `reference`. The UI locks light and surface controls and light shortcuts during preview. Object selection and `resetView` remain available.
+- `resetChallenge` and `checkChallenge` are no-ops in Explore mode. In Challenge mode, checking uses `toleranceFor` with the current mastery, stores the result, then records the attempt and updates the tutor.
+- `tutorLoad` applies valid concept mastery values to the tutor. `tutorForget` restores the tutor defaults.
 
 ### Arbitration rules (reducer-enforced)
 
@@ -232,7 +236,7 @@ The tutor is pure logic in `src/tutor/`, and its state is a slice of `StudioStat
 ```ts
 interface TutorState {
   mastery: Record<Concept, number>; // P(mastered), BKT
-  hintLevel: Record<ChallengeId, 0 | 1 | 2>;
+  hintLevel: Record<ChallengeId, 0 | 1 | 2>; // next failed check
   log: Attempt[]; // last 20 checks, in memory only
   misconception: { id: string; explanation: string } | null; // from the latest check
 }
@@ -246,16 +250,16 @@ interface Attempt {
 }
 ```
 
-- **Mastery (I1).** BKT is computed per concept with the documented constants `{ pInit 0.2, pLearn 0.15, pSlip 0.1, pGuess 0.2 }`. Each check updates every concept of the active challenge, treating `correct` as `result.passed`. The update is standard BKT: first the posterior given the observation, then the learning transition.
-- **Adaptive tolerance (I1).** When every concept of the active challenge has mastery ≥ 0.8, its light tolerances tighten from 10° / 0.15 to 5° / 0.08. `groundRadius` is the visible ring and never changes. `checkChallenge` uses `toleranceFor(tutor, challengeId)`. The challenge panel shows the tolerance in use and explains that it tightened because of mastery.
+- **Mastery (I1).** The tutor starts every concept at 0.2 with hint levels at 0, an empty log and no misconception. BKT uses `{ pInit 0.2, pLearn 0.15, pSlip 0.1, pGuess 0.2 }` per concept. Each check updates every concept of the active challenge, treating `correct` as `result.passed`. The posterior accounts for the observed result, then the learning transition adds a chance to learn from the attempt.
+- **Adaptive tolerance (I1).** When every concept of the active challenge has mastery ≥ 0.8, its light tolerances tighten from 10° / 0.15 to 5° / 0.08. `groundRadius` stays at the visible ring radius. `checkChallenge` uses `toleranceFor(tutor, challengeId)` before updating mastery. Match the reference light records which values were in range for that check in `result.metrics`. The Tutor shows the next check's limits and explains any mastery-driven tightening. The Check button uses those limits as its accessible description.
 - **Hint ladder (I1).** `hintLevel[challengeId]` is the level that the *next* failed check will show. On a failed check, the reducer records that level on the attempt (`Attempt.hintLevel`), then raises the stored level by 1, up to a maximum of 2. A pass resets it to 0. The panel shows the hint for the latest attempt at the level recorded on it, built from `result.metrics`, so the first failure shows level 0 and the second shows level 1. Level 0 gives the concept, for example "Shadows fall on the side opposite the light." Level 1 gives a qualitative direction, such as "Move the light further around to the left" or "Lower the light". Level 2 gives the exact correction, which is the check's own `feedback`. There is no in-scene ghost cue.
 - **Misconceptions (I2).** Rules have the form `(log, challengeId) → { id, explanation } | null`. They are pure and evaluated after each check. The latest match is shown with its explanation. At least these three rules are required:
   1. `light-toward-shadow` (shadowTarget): across the last two failed attempts, the light's ground projection moved closer to the target while the shadow moved further from it.
   2. `intensity-for-direction` (matchLight): intensity changed between the last two failed attempts while intensity was already within tolerance and direction was not.
   3. `shading-for-highlight` (reproduceSurface): two or more consecutive failed attempts changed the sphere's shading model while its finish stayed wrong. The explanation: highlight strength comes from finish, and shading changes how lighting is interpolated.
-- **Recommendation (I1).** Pick the challenge whose concepts have the lowest mean mastery, excluding the active challenge when another remains, and show the reason, for example "Recommended: Match the reference light, because intensity mastery is 34%."
+- **Recommendation (I1).** Pick the challenge whose concepts have the lowest mean mastery, excluding the active challenge when another remains. Ties use picker order. The reason names the concepts and their mean mastery.
 - **Commands.** The reducer updates `tutor` inside `checkChallenge` by recording the attempt and updating mastery, the hint level and the misconception. `tutorForget` resets the slice to defaults. `tutorLoad { mastery }` applies a saved profile at start-up. Values that are not finite numbers in [0, 1] are ignored.
-- **Persistence.** The app layer saves `{ version: 1, mastery }` to `localStorage` key `lumalab.profile.v1` whenever mastery changes. It never saves raw logs. It loads the profile on start-up with `tutorLoad`. "Forget me" dispatches `tutorForget` and removes the key. Unreadable or corrupt data is ignored, and the app starts fresh.
+- **Persistence.** The app loads `{ version: 1, mastery }` from `localStorage` key `lumalab.profile.v1` on start-up with `tutorLoad` and saves the four mastery values after changes. A corrupt profile leaves the initial estimates in place. An unavailable browser store still allows the tutor to learn during the session. "Forget me" dispatches `tutorForget` and removes the key. Attempts and hints live in memory.
 - **Panel UI.** Mastery is shown per concept as text and a bar, with the hint, any misconception explanation, the recommendation with its reason, and "Forget me". Each item says why it appeared.
 - **Frustration (I3, T8).** Help is offered after ≥3 failed checks within 60 s, ≥3 resets within 60 s, or 45 s idle in a challenge. The offer is dismissible, and each offer has a cooldown. This needs reset timestamps, which T8 adds.
 

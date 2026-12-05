@@ -15,19 +15,32 @@ const FINISH_CHOICES = [
 ] as const;
 
 const selectObjectId = (state: StudioState) => state.selectedObjectId;
+const selectPreview = (state: StudioState) => state.referencePreview;
 const selectSurface = (state: StudioState) =>
   state.selectedObjectId === null ? null : state.surfaces[state.selectedObjectId];
 
 export function SurfaceControls({ dispatch }: { dispatch: (command: Command) => void }) {
   const id = useStudio(selectObjectId);
   const surface = useStudio(selectSurface);
+  const showingReference = useStudio(selectPreview);
   const groupId = useId();
 
   return (
-    <fieldset className="surface-controls">
+    <fieldset
+      className="surface-controls"
+      disabled={showingReference}
+      aria-describedby={showingReference ? 'surface-preview-description' : undefined}
+    >
       <legend>Surface</legend>
+      {showingReference && (
+        <p id="surface-preview-description" className="panel-note">
+          Showing the reference. Switch back to Current to edit.
+        </p>
+      )}
       {id === null || surface === null ? (
-        <p className="surface-description">Select an object to change its surface</p>
+        !showingReference && (
+          <p className="surface-description">Select an object to change its surface</p>
+        )
       ) : (
         <>
           <fieldset>

@@ -16,7 +16,11 @@ import { Shortcuts } from '../ui/Shortcuts';
 import { StudioStatus } from '../ui/StudioStatus';
 import { SurfaceControls } from '../ui/SurfaceControls';
 import { SweepControl } from '../ui/SweepControl';
+import { TutorPanel } from '../ui/TutorPanel';
+import { bindTutorProfile, forgetTutorProfile } from './tutorProfile';
 import '../styles/studio.css';
+
+const getProfileStorage = () => window.localStorage;
 
 export function App() {
   const [store] = useState(() =>
@@ -26,6 +30,8 @@ export function App() {
   const [rendererState, setRendererState] = useState<'preparing' | 'ready' | RendererError>(
     'preparing',
   );
+
+  useEffect(() => bindTutorProfile(store, getProfileStorage), [store]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -77,7 +83,7 @@ export function App() {
                 className="studio-viewport"
                 ref={canvasRef}
                 role="img"
-                aria-label="3D studio with a sphere, a cube, and a torus knot lit by a movable spotlight"
+                aria-label="3D studio with a sphere, a cube, and a torus knot lit by a movable light"
                 hidden={!!error}
               />
               {rendererState === 'preparing' && (
@@ -93,7 +99,7 @@ export function App() {
             </div>
             <ViewportSelection />
           </figure>
-          <section className="studio-panel" aria-labelledby="controls-title">
+          <section className="studio-panel studio-controls" aria-labelledby="controls-title">
             <h2 id="controls-title">Studio controls</h2>
             <ModeSwitch dispatch={store.dispatch} />
             <ChallengePanel dispatch={store.dispatch} />
@@ -115,6 +121,10 @@ export function App() {
             </p>
             <Shortcuts />
           </section>
+          <TutorPanel
+            dispatch={store.dispatch}
+            onForget={() => forgetTutorProfile(store, getProfileStorage)}
+          />
           <StudioStatus />
         </div>
       </main>
