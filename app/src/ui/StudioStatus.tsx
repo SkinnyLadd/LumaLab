@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { StudioState } from '../domain/state';
 import { useStudio } from '../store/useStudio';
+import { formatLightValue } from './formatLightValue';
 import { objectName } from './objectNames';
 
 const selectLight = (state: StudioState) => state.light;
@@ -19,8 +20,10 @@ export function StudioStatus() {
   const { azimuthDeg, elevationDeg, intensity } = announced.light;
   return (
     <p className="studio-status" aria-live="polite" aria-atomic="true">
-      Selection {objectName(announced.selectedId)}. Azimuth {azimuthDeg}°, elevation {elevationDeg}
-      °, intensity {intensity}×.
+      Selection {objectName(announced.selectedId)}. Azimuth{' '}
+      {formatLightValue('azimuthDeg', azimuthDeg)}
+      °, elevation {formatLightValue('elevationDeg', elevationDeg)}°, intensity{' '}
+      {formatLightValue('intensity', intensity)}×.
     </p>
   );
 }

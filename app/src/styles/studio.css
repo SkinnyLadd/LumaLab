@@ -32,7 +32,6 @@ body {
 }
 
 .studio-header h1,
-.studio-header p,
 .studio-panel h2 {
   margin: 0;
 }
@@ -40,11 +39,6 @@ body {
 .studio-header h1 {
   font-size: 1.5rem;
   letter-spacing: -0.035em;
-}
-
-.studio-header p {
-  color: var(--accent);
-  font-size: 0.9rem;
 }
 
 .studio-layout {
@@ -144,7 +138,8 @@ body {
 }
 
 .object-option,
-.studio-panel button {
+.studio-panel button,
+.studio-panel select {
   min-height: 2.25rem;
   padding: 0.3rem 0.5rem;
   border: 1px solid #63717e;
@@ -163,7 +158,8 @@ body {
 }
 
 .object-option:hover,
-.studio-panel button:hover {
+.studio-panel button:enabled:hover,
+.studio-panel select:hover {
   background: #34414b;
 }
 
@@ -225,6 +221,50 @@ body {
 
 .studio-panel .reset-view {
   font-weight: 600;
+}
+
+.studio-panel :is(button, input):disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.challenge-panel,
+.sweep-control {
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.challenge-panel {
+  padding-block: 0.75rem;
+  border-block: 1px solid var(--edge);
+}
+
+.challenge-panel h3,
+.challenge-panel p,
+.panel-note {
+  margin: 0;
+}
+
+.challenge-picker {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.challenge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.panel-note {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.reset-view + .panel-note {
+  margin-block-start: -0.5rem;
 }
 
 .shortcuts {
