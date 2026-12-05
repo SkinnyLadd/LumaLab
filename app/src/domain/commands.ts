@@ -18,5 +18,8 @@ export type Command =
   | { type: 'resetView' }
   | { type: 'resetChallenge' }
   | { type: 'checkChallenge' }
+  | { type: 'tutorTick' }
+  | { type: 'dismissHelp' }
+  | { type: 'tutorRevealCorrection' }
   | { type: 'tutorForget' }
   | { type: 'tutorLoad'; mastery: Partial<Mastery> };

@@ -115,7 +115,10 @@ describe('tutor commands', () => {
       mastery: { ...checked.tutor.mastery, shading: 0.5 },
     });
     const forgotten = reduce(loaded, { type: 'tutorForget' }, NOW);
-    expect(forgotten).toEqual({ ...loaded, tutor: INITIAL_TUTOR_STATE });
+    expect(forgotten).toEqual({
+      ...loaded,
+      tutor: { ...INITIAL_TUTOR_STATE, lastActivityAt: NOW },
+    });
   });
 });
 
@@ -205,7 +208,11 @@ describe('studio commands', () => {
 
   it('resets only the view token', () => {
     const next = reduce(matchLight, { type: 'resetView' }, NOW);
-    expect(next).toEqual({ ...matchLight, viewResetToken: matchLight.viewResetToken + 1 });
+    expect(next).toEqual({
+      ...matchLight,
+      viewResetToken: matchLight.viewResetToken + 1,
+      tutor: { ...matchLight.tutor, lastActivityAt: NOW },
+    });
     expect(next.light).toBe(matchLight.light);
     expect(next.surfaces).toBe(matchLight.surfaces);
   });
@@ -298,6 +305,7 @@ describe('challenge modes', () => {
       challengeResult: null,
       referencePreview: false,
       sweep: { ...matchLight.sweep, playing: false, startedAt: null },
+      tutor: { ...matchLight.tutor, lastActivityAt: NOW },
     });
   });
 
@@ -316,12 +324,13 @@ describe('challenge modes', () => {
 
   it('toggles preview without changing the work or result', () => {
     const current = reduce(matchLight, { type: 'setReferencePreview', on: false }, NOW);
-    expect(current).toEqual({ ...matchLight, referencePreview: false });
+    const tutor = { ...matchLight.tutor, lastActivityAt: NOW };
+    expect(current).toEqual({ ...matchLight, referencePreview: false, tutor });
     expect(current.light).toBe(matchLight.light);
     expect(current.surfaces).toBe(matchLight.surfaces);
 
     const preview = reduce(current, { type: 'setReferencePreview', on: true }, NOW);
-    expect(preview).toEqual(matchLight);
+    expect(preview).toEqual({ ...matchLight, tutor });
     expect(preview.light).toBe(matchLight.light);
     expect(preview.surfaces).toBe(matchLight.surfaces);
   });
@@ -343,6 +352,7 @@ describe('challenge modes', () => {
       ...matchLight,
       ...CHALLENGE_SETUPS.matchLight.start,
       challengeResult: null,
+      tutor: { ...matchLight.tutor, lastActivityAt: NOW, resets: [NOW] },
     });
   });
 

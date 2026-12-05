@@ -1,5 +1,6 @@
 import { toleranceFor } from '../tutor/adaptation';
 import { recordAttempt } from '../tutor/attempts';
+import { dismissHelp, evaluateHelp, recordReset } from '../tutor/help';
 import { INITIAL_TUTOR_STATE, loadMastery } from '../tutor/learnerModel';
 import { CHALLENGES, CHALLENGE_SETUPS } from './challenges';
 import type { Command, InputSource } from './commands';
@@ -41,6 +42,34 @@ function updateLight(
 }
 
 export function reduce(state: StudioState, command: Command, now: number): StudioState {
+  const next = reduceStudio(state, command, now);
+  const { tutor, challengeId } = next;
+  if (next.mode !== 'challenge' || !challengeId) return next;
+
+  if (command.type === 'tutorLoad') return next;
+  if (command.type === 'setMode' && next === state) return state;
+  const tick = command.type === 'tutorTick';
+  const userActivity = !tick && !('source' in command && command.source === 'sweep');
+  const lastActivityAt = userActivity ? now : tutor.lastActivityAt;
+  const revealedCorrection =
+    next.light !== state.light || next.surfaces !== state.surfaces
+      ? null
+      : tutor.revealedCorrection;
+  const updated =
+    lastActivityAt === tutor.lastActivityAt && revealedCorrection === tutor.revealedCorrection
+      ? tutor
+      : { ...tutor, lastActivityAt, revealedCorrection };
+
+  // Forget starts a fresh idle interval. Mode changes start a new challenge
+  // without immediately opening an offer based on earlier activity.
+  const evaluated =
+    command.type === 'tutorForget' || command.type === 'setMode'
+      ? updated
+      : evaluateHelp(updated, challengeId, now, tick);
+  return evaluated === tutor ? next : { ...next, tutor: evaluated };
+}
+
+function reduceStudio(state: StudioState, command: Command, now: number): StudioState {
   if ('source' in command && command.source === 'sweep' && !state.sweep.playing) return state;
   switch (command.type) {
     case 'selectObject':
@@ -96,6 +125,13 @@ export function reduce(state: StudioState, command: Command, now: number): Studi
           challengeId: null,
           referencePreview: false,
           challengeResult: null,
+          tutor: {
+            ...state.tutor,
+            lastActivityAt: null,
+            helpOffer: null,
+            solved: false,
+            revealedCorrection: null,
+          },
         };
       }
 
@@ -108,6 +144,7 @@ export function reduce(state: StudioState, command: Command, now: number): Studi
         referencePreview: false,
         challengeResult: null,
         sweep: stopSweep(state.sweep),
+        tutor: { ...state.tutor, helpOffer: null, solved: false, revealedCorrection: null },
       };
     }
     case 'setReferencePreview': {
@@ -134,7 +171,17 @@ export function reduce(state: StudioState, command: Command, now: number): Studi
       return { ...state, viewResetToken: state.viewResetToken + 1 };
     case 'resetChallenge':
       if (state.mode === 'explore' || !state.challengeId) return state;
-      return { ...state, ...CHALLENGE_SETUPS[state.challengeId].start, challengeResult: null };
+      return {
+        ...state,
+        ...CHALLENGE_SETUPS[state.challengeId].start,
+        challengeResult: null,
+        tutor: {
+          ...state.tutor,
+          resets: recordReset(state.tutor.resets, now),
+          solved: false,
+          revealedCorrection: null,
+        },
+      };
     case 'checkChallenge': {
       if (state.mode === 'explore' || !state.challengeId) return state;
       const { challengeId, tutor } = state;
@@ -147,6 +194,21 @@ export function reduce(state: StudioState, command: Command, now: number): Studi
     }
     case 'tutorForget':
       return state.tutor === INITIAL_TUTOR_STATE ? state : { ...state, tutor: INITIAL_TUTOR_STATE };
+    case 'tutorTick':
+      return state;
+    case 'dismissHelp':
+      return state.mode === 'challenge'
+        ? { ...state, tutor: dismissHelp(state.tutor, now) }
+        : state;
+    case 'tutorRevealCorrection': {
+      const { mode, challengeId, tutor } = state;
+      if (mode !== 'challenge' || !challengeId) return state;
+      const { feedback } = CHALLENGES[challengeId].check(state, toleranceFor(tutor, challengeId));
+      return {
+        ...state,
+        tutor: { ...tutor, revealedCorrection: { challengeId, text: feedback } },
+      };
+    }
     case 'tutorLoad': {
       const mastery = loadMastery(state.tutor.mastery, command.mastery);
       return mastery === state.tutor.mastery
