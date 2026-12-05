@@ -7,9 +7,11 @@ import { keyToCommand } from '../input/keyboard';
 import { createStore } from '../store/createStore';
 import { StudioStoreContext } from '../store/useStudio';
 import { LightControls } from '../ui/LightControls';
+import { LightTypeControls } from '../ui/LightTypeControls';
 import { ObjectSelection, ViewportSelection } from '../ui/ObjectSelection';
 import { Shortcuts } from '../ui/Shortcuts';
 import { StudioStatus } from '../ui/StudioStatus';
+import { SurfaceControls } from '../ui/SurfaceControls';
 import '../styles/studio.css';
 
 export function App() {
@@ -118,6 +120,8 @@ export function App() {
             <h2 id="controls-title">Studio controls</h2>
             <ObjectSelection dispatch={store.dispatch} />
             <LightControls store={store} />
+            <LightTypeControls dispatch={store.dispatch} />
+            <SurfaceControls dispatch={store.dispatch} />
             <button
               className="reset-view"
               type="button"
