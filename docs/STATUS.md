@@ -15,9 +15,10 @@ Only observed facts. Update in every PR.
 - **T6 Challenges, reference preview, resets and sweep: merged in PR #7** (reviewed by Claude: `app:check` 154/154 and `app:e2e` 7/7 re-run with the cache off after merging T4 in; merged-build screenshots checked).
 - **T7 Adaptive tutor and T6 follow-up: merged in PR #8** (reviewed by Claude: `app:check` 185/185 and `app:e2e` 8/8 re-run with the moon cache off; BKT values in the screenshots checked by hand). The tutor tracks mastery, escalates hints, adapts light tolerances, flags three attempt patterns, and recommends the next challenge. Reproduce the surface is playable from the picker.
 - **T8a Frustration-aware help, accessibility, performance and offline: merged in PR #9** (reviewed by Claude: `app:check` 218/218 and `app:e2e` 10/10 re-run with the moon cache off. The first re-run failed lint only because Codex had left a stray build copy in the ignored `app/e2e/test-results/`; it passed after that copy was deleted).
-- **T8b Redesign (direction E) and onboarding: merged in PR #10** (reviewed by Claude: `app:check` 226/226 and `app:e2e` 11/11 re-run with the moon cache off; screenshots and the lighting plot's azimuth mapping reviewed). Next: T8c (contextual cues) and T10 (landing page), run in parallel. Hosting (T11) awaits the team's decision. T5b waits for the Legion result and the team's G1 decision.
+- **T8b Redesign (direction E) and onboarding: merged in PR #10** (reviewed by Claude: `app:check` 226/226 and `app:e2e` 11/11 re-run with the moon cache off; screenshots and the lighting plot's azimuth mapping reviewed).
 - **T8c Contextual teaching cues: merged in PR #11** (reviewed by Claude: `app:check` 251/251 and `app:e2e` 12/12 re-run with the moon cache off; cue logic and screenshots reviewed).
-- **T10 Landing page: merged in PR (this one)** (reviewed by Claude; see the T10 section).
+- **T10 Landing page and two-page build: merged in PR #12** (reviewed by Claude: `app:check` 254/254 and `app:e2e` 17/17 re-run with the moon cache off after merging T8c; hero screenshot and scroll wiring reviewed). The landing page is at `/` and the studio at `/studio/`.
+- Next: T11 (hosting) awaits the team's decision; the recommendation is Cloudflare Pages deployed from GitHub Actions, with the local build as the demo-day fallback. Feature freeze follows. T5b waits for the Legion gesture result (issue #5) and the team's G1 decision.
 
 ## T10
 
