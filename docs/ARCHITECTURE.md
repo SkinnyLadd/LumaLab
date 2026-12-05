@@ -172,9 +172,11 @@ class StudioRenderer {
 
 ### Shading (`src/graphics/shading/`)
 
-- Team-authored `ShaderMaterial` with a `uShadingModel` uniform/define: `flat` (face normal via `dFdx/dFdy` of view position), `gouraud` (Blinn–Phong evaluated per vertex, colour interpolated), `phong` (normal interpolated, Blinn–Phong per fragment). Uniforms: main light position/direction, type, colour, intensity, spot cone; ambient fill; `uShininess`/`uSpecular` from finish.
+- The custom `ShaderMaterial` selects the model via `uShadingModel`. Flat shading uses the cross product of the view-position derivatives as the face normal. Gouraud evaluates Blinn–Phong at vertices and interpolates the lit colours. Phong interpolates the normals and evaluates Blinn–Phong per fragment. The models share a 24 × 16 segment sphere. This keeps the outline reasonably round while exposing Gouraud's limited sampling of glossy highlights at the default view.
+- The shader evaluates lighting in view space using linear colours. It shares the scene's light position, ray direction, colour, intensity and spot cone with penumbra, plus its hemisphere fill. `uShininess` and `uSpecular` control highlight width and strength. Three's tone-mapping and colour-space chunks handle output.
+- Spot and point lights apply inverse-square falloff. Their intensity is scaled by the square of the orbit radius to match the directional light's irradiance at the scene centre for the same slider value. The directional light aims from the orbit position toward the origin. Spot and directional markers point along the rays and the point marker shows the source.
 - `pbr` uses `MeshStandardMaterial` (matte: roughness 0.9; glossy: roughness 0.2).
-- Custom-shaded objects cast shadows (three's depth material). The ground (`MeshStandardMaterial`) receives them. Self-shadowing on custom-shaded objects is a documented limitation unless it proves cheap.
+- All objects cast shadows using three's generated depth material for spot and directional lights and its distance material for point lights. The standard-material ground and PBR objects receive shadows. The custom materials omit shadow receiving. The scene uses a 1024² spot or directional map and a 512² map per point-light cubemap face.
 - Comments must explain each model's maths so that students can defend it.
 
 ## 8. Challenges (`src/domain/challenges.ts`)

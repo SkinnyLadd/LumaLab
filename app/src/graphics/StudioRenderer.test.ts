@@ -1,9 +1,27 @@
-import { Mesh, PerspectiveCamera, RingGeometry, Scene, SpotLight, WebGLRenderTarget } from 'three';
+import {
+  DirectionalLight,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  PointLight,
+  RingGeometry,
+  Scene,
+  ShaderMaterial,
+  SpotLight,
+  Vector3,
+  WebGLCubeRenderTarget,
+  WebGLRenderTarget,
+} from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHALLENGE_SETUPS } from '../domain/challenges';
 import { INITIAL_STUDIO_STATE } from '../domain/defaults';
+import { lightPosition } from '../domain/geometry';
+import { PLATFORM } from '../domain/scene';
+import type { StudioState, SurfaceState } from '../domain/state';
 import { StudioRenderer } from './StudioRenderer';
+import { lightUniformValues } from './shading/lightParameters';
+import { materialParameters } from './shading/materialParameters';
 
 const webgl = vi.hoisted(() => ({
   render: vi.fn<(scene: Scene, camera: PerspectiveCamera) => void>(),
@@ -88,6 +106,12 @@ describe('StudioRenderer', () => {
     return light;
   }
 
+  function getMesh(scene: Scene, name: string) {
+    const mesh = scene.getObjectByName(name);
+    if (!(mesh instanceof Mesh)) throw new Error(`Expected mesh ${name}`);
+    return mesh;
+  }
+
   function pointer(type: string, x: number, y: number) {
     canvas.dispatchEvent(
       new PointerEvent(type, {
@@ -112,7 +136,9 @@ describe('StudioRenderer', () => {
     expect(light.position.y).toBeCloseTo(3);
     expect(light.position.z).toBeCloseTo(0);
     expect(light.target.position.toArray()).toEqual([0, 0, 0]);
-    expect(light.intensity).toBe(1.5);
+    expect(light.intensity).toBe(
+      lightUniformValues({ ...INITIAL_STUDIO_STATE.light, intensity: 1.5 }).intensity,
+    );
     expect(scene.getObjectByName('lightMarker')?.position.toArray()).toEqual(
       light.position.toArray(),
     );
@@ -125,6 +151,148 @@ describe('StudioRenderer', () => {
     expect(webgl.setPixelRatio).toHaveBeenCalledWith(2);
     expect(webgl.setSize).toHaveBeenCalledWith(800, 450, false);
     expect(camera.aspect).toBeCloseTo(800 / 450);
+  });
+
+  it('applies all models and finishes to one object and keeps materials until their type changes', () => {
+    const studio = start();
+    const [scene] = draw();
+    const sphere = getMesh(scene, 'sphere');
+    const cube = getMesh(scene, 'cube');
+    const torus = getMesh(scene, 'torusKnot');
+    const initialCube = cube.material;
+    const initialTorus = torus.material;
+    const custom = sphere.material;
+    if (!(custom instanceof ShaderMaterial)) throw new Error('Expected a GLSL material');
+    const disposeCustom = vi.spyOn(custom, 'dispose');
+    let state = INITIAL_STUDIO_STATE;
+    function setSurface(surface: SurfaceState) {
+      state = { ...state, surfaces: { ...state.surfaces, sphere: surface } };
+      studio.update(state);
+      expect(sphere.castShadow).toBe(true);
+      expect(cube.material).toBe(initialCube);
+      expect(torus.material).toBe(initialTorus);
+    }
+
+    for (const shading of ['flat', 'gouraud', 'phong'] as const) {
+      for (const finish of ['matte', 'glossy'] as const) {
+        const surface = { shading, finish };
+        setSurface(surface);
+        const { model, shininess, specular } = materialParameters(surface);
+        expect(sphere.material).toBe(custom);
+        expect(sphere.receiveShadow).toBe(false);
+        expect(custom.uniforms.uShadingModel?.value).toBe(model);
+        expect(custom.uniforms.uShininess?.value).toBe(shininess);
+        expect(custom.uniforms.uSpecular?.value).toBe(specular);
+      }
+    }
+    expect(disposeCustom).not.toHaveBeenCalled();
+
+    setSurface({ shading: 'pbr', finish: 'matte' });
+    expect(disposeCustom).toHaveBeenCalledTimes(1);
+    const pbr = sphere.material;
+    if (!(pbr instanceof MeshStandardMaterial)) throw new Error('Expected a PBR material');
+    const disposePbr = vi.spyOn(pbr, 'dispose');
+    expect(sphere.receiveShadow).toBe(true);
+    expect(pbr.roughness).toBe(0.9);
+    setSurface({ shading: 'pbr', finish: 'glossy' });
+    expect(sphere.material).toBe(pbr);
+    expect(pbr.roughness).toBe(0.2);
+
+    state = { ...state, selectedObjectId: 'sphere', light: { ...state.light, intensity: 0.25 } };
+    studio.update(state);
+    expect(sphere.material).toBe(pbr);
+    expect(disposePbr).not.toHaveBeenCalled();
+    setSurface({ shading: 'phong', finish: 'matte' });
+    expect(disposePbr).toHaveBeenCalledTimes(1);
+    expect(sphere.material).toBeInstanceOf(ShaderMaterial);
+    expect(sphere.material).not.toBe(custom);
+
+    const remainingMaterials = new Set([sphere.material, cube.material, torus.material]);
+    const disposeRemaining = [...remainingMaterials].map((material) =>
+      vi.spyOn(material, 'dispose'),
+    );
+    expect(disposeRemaining).toHaveLength(3);
+    studio.dispose();
+    for (const dispose of disposeRemaining) expect(dispose).toHaveBeenCalledTimes(1);
+    expect(disposeCustom).toHaveBeenCalledTimes(1);
+    expect(disposePbr).toHaveBeenCalledTimes(1);
+  });
+
+  it('switches light classes at the same orbit position and disposes the old shadow maps and targets', () => {
+    const studio = start();
+    const [scene] = draw();
+    const marker = getMesh(scene, 'lightMarker');
+    const material = getMesh(scene, 'sphere').material;
+    if (!(material instanceof ShaderMaterial)) throw new Error('Expected a GLSL material');
+    const spot = getLight(scene);
+    const spotMap = new WebGLRenderTarget(1024, 1024);
+    spot.shadow.map = spotMap;
+    const disposeSpotMap = vi.spyOn(spotMap, 'dispose');
+    const disposeSpot = vi.spyOn(spot, 'dispose');
+    const position = lightPosition(INITIAL_STUDIO_STATE.light);
+    expect(material.uniforms.uMainLight?.value.coneCos).toBeCloseTo(Math.cos(spot.angle));
+    expect(material.uniforms.uMainLight?.value.penumbraCos).toBeCloseTo(
+      Math.cos(spot.angle * (1 - spot.penumbra)),
+    );
+
+    const state: StudioState = {
+      ...INITIAL_STUDIO_STATE,
+      light: { ...INITIAL_STUDIO_STATE.light, type: 'point' },
+    };
+    studio.update(state);
+    const point = scene.children.find((child) => child instanceof PointLight);
+    if (!point) throw new Error('Expected a point light');
+    expect(point.position).toMatchObject(position);
+    expect(point.intensity).toBe(lightUniformValues(state.light).intensity);
+    expect(point.shadow.mapSize.toArray()).toEqual([512, 512]);
+    expect(point.shadow.camera.fov).toBe(90);
+    expect(point.shadow.needsUpdate).toBe(true);
+    expect(marker.position).toMatchObject(position);
+    expect(marker.children[0]?.visible).toBe(false);
+    expect(spot.parent).toBeNull();
+    expect(spot.target.parent).toBeNull();
+    expect(disposeSpot).toHaveBeenCalledTimes(1);
+    expect(disposeSpotMap).toHaveBeenCalledTimes(1);
+    expect(material.uniforms.uMainLight?.value.type).toBe(1);
+    expect(material.uniforms.uMainLight?.value.intensity).toBe(point.intensity);
+
+    point.shadow.needsUpdate = false;
+    studio.update({ ...state, light: { ...state.light } });
+    expect(point.parent).toBe(scene);
+    expect(point.shadow.needsUpdate).toBe(false);
+    const pointMap = new WebGLCubeRenderTarget(512);
+    point.shadow.map = pointMap;
+    const disposePointMap = vi.spyOn(pointMap, 'dispose');
+    const disposePoint = vi.spyOn(point, 'dispose');
+
+    studio.update({ ...state, light: { ...state.light, type: 'directional' } });
+    const directional = scene.children.find((child) => child instanceof DirectionalLight);
+    if (!directional) throw new Error('Expected a directional light');
+    expect(directional.position).toMatchObject(position);
+    expect(directional.target.position.toArray()).toEqual([0, 0, 0]);
+    expect(directional.target.parent).toBe(scene);
+    expect(directional.shadow.camera.right).toBeGreaterThan(PLATFORM.radius);
+    expect(directional.shadow.camera.far).toBeGreaterThan(10);
+    expect(directional.shadow.needsUpdate).toBe(true);
+    expect(marker.children[0]?.visible).toBe(true);
+    expect(
+      new Vector3(0, 1, 0)
+        .applyQuaternion(marker.quaternion)
+        .dot(directional.position.clone().normalize().negate()),
+    ).toBeCloseTo(1);
+    expect(point.parent).toBeNull();
+    expect(disposePoint).toHaveBeenCalledTimes(1);
+    expect(disposePointMap).toHaveBeenCalledTimes(1);
+    expect(getMesh(scene, 'sphere').material).toBe(material);
+    expect(material.uniforms.uMainLight?.value.type).toBe(2);
+    expect(material.uniforms.uMainLight?.value.position).toMatchObject(position);
+    expect(material.uniforms.uMainLight?.value.intensity).toBe(directional.intensity);
+
+    const disposeDirectional = vi.spyOn(directional, 'dispose');
+    studio.dispose();
+    expect(disposeDirectional).toHaveBeenCalledTimes(1);
+    expect(disposeSpot).toHaveBeenCalledTimes(1);
+    expect(disposePoint).toHaveBeenCalledTimes(1);
   });
 
   it('applies only changed scene values, including the selected outline', () => {
@@ -241,7 +409,7 @@ describe('StudioRenderer', () => {
     const betweenTicks = light.position.x;
     studio.update({ ...state, light: { ...state.light, azimuthDeg: 357, intensity: 0.5 } });
     expect(light.position.x).toBe(betweenTicks);
-    expect(light.intensity).toBe(0.5);
+    expect(light.intensity).toBe(lightUniformValues({ ...state.light, intensity: 0.5 }).intensity);
 
     draw(1100);
     expect(callbacks.onSweepTick).toHaveBeenLastCalledWith(0);

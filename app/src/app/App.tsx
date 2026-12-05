@@ -9,10 +9,12 @@ import { createStore } from '../store/createStore';
 import { StudioStoreContext } from '../store/useStudio';
 import { ChallengePanel } from '../ui/ChallengePanel';
 import { LightControls } from '../ui/LightControls';
+import { LightTypeControls } from '../ui/LightTypeControls';
 import { ModeSwitch } from '../ui/ModeSwitch';
 import { ObjectSelection, ViewportSelection } from '../ui/ObjectSelection';
 import { Shortcuts } from '../ui/Shortcuts';
 import { StudioStatus } from '../ui/StudioStatus';
+import { SurfaceControls } from '../ui/SurfaceControls';
 import { SweepControl } from '../ui/SweepControl';
 import '../styles/studio.css';
 
@@ -98,6 +100,8 @@ export function App() {
             <ObjectSelection dispatch={store.dispatch} />
             <LightControls store={store} />
             <SweepControl store={store} />
+            <LightTypeControls dispatch={store.dispatch} />
+            <SurfaceControls dispatch={store.dispatch} />
             <button
               className="reset-view"
               type="button"

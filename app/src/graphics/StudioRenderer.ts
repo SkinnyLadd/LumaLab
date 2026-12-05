@@ -1,11 +1,24 @@
-import { Mesh, PCFShadowMap, PerspectiveCamera, Raycaster, Vector2, WebGLRenderer } from 'three';
+import {
+  Light,
+  Mesh,
+  PCFShadowMap,
+  PerspectiveCamera,
+  Raycaster,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
 import type { BufferGeometry, Material } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { lightPosition, normaliseAzimuth } from '../domain/geometry';
+import { INITIAL_STUDIO_STATE } from '../domain/defaults';
+import { normaliseAzimuth } from '../domain/geometry';
 import { DEFAULT_CAMERA, SCENE_OBJECTS, SWEEP_DEG_PER_SEC } from '../domain/scene';
-import type { ObjectId, StudioState } from '../domain/state';
+import type { LightState, ObjectId, StudioState } from '../domain/state';
 import { createGroundTarget } from './createGroundTarget';
 import { createStudioScene } from './createStudioScene';
+import { lightUniformValues } from './shading/lightParameters';
+import { replaceMainLight } from './shading/mainLight';
+import { applySurface } from './shading/surfaceMaterial';
 
 export interface RendererError {
   code: 'webgl2-unavailable' | 'context-lost';
@@ -29,13 +42,14 @@ type ActiveStudio = ReturnType<typeof createStudioScene> & {
 
 const PICK_DISTANCE_PX = 4;
 const SWEEP_TICK_MS = 100;
+const MARKER_AXIS = new Vector3(0, 1, 0);
 
 export class StudioRenderer {
   private studio: ActiveStudio | undefined;
   private state: StudioState | undefined;
   private frame: number | undefined;
   private lastSweepTick = -Infinity;
-  private displayedDirection: { azimuthDeg: number; elevationDeg: number } | undefined;
+  private displayedLight: LightState | undefined;
   private press: { id: number; x: number; y: number } | undefined;
   private readonly raycaster = new Raycaster();
   private readonly pointer = new Vector2();
@@ -111,11 +125,20 @@ export class StudioRenderer {
     // A store tick records the current sweep angle. Keep displaying the frame's
     // angle between ticks, even when another state field changes in that time.
     const azimuthDeg = sweeping
-      ? (this.displayedDirection?.azimuthDeg ?? state.light.azimuthDeg)
+      ? (this.displayedLight?.azimuthDeg ?? state.light.azimuthDeg)
       : state.light.azimuthDeg;
+    if (state.light.type !== (previous?.light.type ?? INITIAL_STUDIO_STATE.light.type)) {
+      studio.light = replaceMainLight(studio.scene, studio.light, state.light.type);
+    }
     this.positionLight(studio, state, azimuthDeg);
-    if (previous?.light.intensity !== state.light.intensity) {
-      studio.light.intensity = state.light.intensity;
+
+    for (const { id } of Object.values(SCENE_OBJECTS)) {
+      const surface = state.surfaces[id];
+      const before = previous?.surfaces[id] ?? INITIAL_STUDIO_STATE.surfaces[id];
+      if (surface.shading !== before.shading || surface.finish !== before.finish) {
+        const { mesh, colour } = studio.objects[id];
+        applySurface(mesh, surface, colour, studio.lightUniform);
+      }
     }
 
     const selected = state.selectedObjectId;
@@ -144,6 +167,7 @@ export class StudioRenderer {
     const geometries = new Set<BufferGeometry>();
     const materials = new Set<Material>();
     studio.scene.traverse((object) => {
+      if (object instanceof Light) object.dispose();
       if (!(object instanceof Mesh)) return;
       geometries.add(object.geometry);
       const meshMaterials = Array.isArray(object.material) ? object.material : [object.material];
@@ -151,26 +175,32 @@ export class StudioRenderer {
     });
     for (const geometry of geometries) geometry.dispose();
     for (const material of materials) material.dispose();
-    studio.light.dispose();
     studio.renderer.dispose();
     studio.scene.clear();
   }
 
   private positionLight(studio: ActiveStudio, { light }: StudioState, azimuthDeg: number): void {
-    const { elevationDeg } = light;
-    if (
-      azimuthDeg === this.displayedDirection?.azimuthDeg &&
-      elevationDeg === this.displayedDirection.elevationDeg
-    )
-      return;
+    const previous = this.displayedLight;
+    const typeChanged = light.type !== previous?.type;
+    const moved =
+      azimuthDeg !== previous?.azimuthDeg || light.elevationDeg !== previous.elevationDeg;
+    if (!moved && !typeChanged && light.intensity === previous.intensity) return;
 
-    // The domain projects the fixed-radius orbit onto XZ and uses elevation for
-    // height. Use that same world position for the spotlight and its marker.
-    const { x, y, z } = lightPosition({ ...light, azimuthDeg });
-    studio.light.position.set(x, y, z);
-    studio.marker.position.copy(studio.light.position);
-    studio.light.shadow.needsUpdate = true;
-    this.displayedDirection = { azimuthDeg, elevationDeg };
+    this.displayedLight = { ...light, azimuthDeg };
+    const values = lightUniformValues(this.displayedLight);
+    const uniform = studio.lightUniform.value;
+    if (moved || typeChanged) {
+      uniform.position.copy(values.position);
+      uniform.direction.copy(values.direction);
+      studio.light.position.set(values.position.x, values.position.y, values.position.z);
+      studio.marker.position.copy(studio.light.position);
+      studio.marker.quaternion.setFromUnitVectors(MARKER_AXIS, uniform.direction);
+      studio.markerArrow.visible = light.type !== 'point';
+      studio.light.shadow.needsUpdate = true;
+    }
+    uniform.type = values.type;
+    uniform.intensity = values.intensity;
+    studio.light.intensity = values.intensity;
   }
 
   private readonly draw = (now: number): void => {
