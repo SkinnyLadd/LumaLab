@@ -49,7 +49,7 @@ test('matches the reference light using the controls and keeps current values du
 }) => {
   // Allow time for three native slider adjustments after the preview comparison.
   test.setTimeout(60_000);
-  await page.goto('/');
+  await page.goto('studio/');
   await page.getByRole('button', { name: 'Start exploring' }).click();
   await expect(page.getByRole('img', { name: /lit by a movable light/ })).toBeVisible();
   await page.getByRole('radio', { name: 'Challenges' }).check();
@@ -97,7 +97,7 @@ test('matches the reference light using the controls and keeps current values du
 test('moves the sphere shadow into the target using the plot and height fader', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('studio/');
   await page.getByRole('button', { name: 'Start exploring' }).click();
   await expect(page.getByRole('img', { name: /lit by a movable light/ })).toBeVisible();
   await page.getByRole('radio', { name: 'Challenges' }).check();
@@ -119,7 +119,7 @@ test('moves the sphere shadow into the target using the plot and height fader', 
 });
 
 test('reproduces the reference sphere surface using the surface controls', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('studio/');
   await page.getByRole('button', { name: 'Start exploring' }).click();
   await expect(page.getByRole('img', { name: /lit by a movable light/ })).toBeVisible();
   await page.getByRole('radio', { name: 'Challenges' }).check();
@@ -173,7 +173,7 @@ test('plays only on request with reduced motion and stops when a slider is chang
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('studio/');
   await page.getByRole('button', { name: 'Start exploring' }).click();
   await expect(page.getByRole('img', { name: /lit by a movable light/ })).toBeVisible();
   const play = page.getByRole('button', { name: 'Play sweep' });
@@ -205,7 +205,7 @@ test('offers help after three failed checks and shows the requested correction i
 }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('studio/');
   await page.getByRole('button', { name: 'Start exploring' }).click();
   const mode = page.getByRole('radio', { name: 'Explore' });
   await mode.focus();

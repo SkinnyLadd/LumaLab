@@ -9,7 +9,7 @@ test('offers a persistent Shadow target teaching cue after the second failure an
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('studio/');
   await page.getByRole('button', { name: 'Start exploring' }).click();
   await expect(page.getByRole('img', { name: /lit by a movable light/ })).toBeVisible();
   await page.getByRole('radio', { name: 'Challenges' }).check();

@@ -9,7 +9,7 @@ test('changes the sphere surface and main light without graphics errors', async 
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('studio/');
   await page.getByRole('button', { name: 'Start exploring' }).click();
   const canvas = page.getByRole('img', { name: /lit by a movable light/ });
   await expect(canvas).toBeVisible();

@@ -2,7 +2,7 @@
 
 An adaptive hands-on studio for learning light and materials: a guided real-time 3D web app for the CS-337 Human Computer Interaction and Computer Graphics project (Ahsan Adil, Hamza Malik, Maheen Munir).
 
-**Current state:** repository scaffold only. The studio is not implemented yet. See `docs/STATUS.md` for what actually works.
+The landing page introduces the studio. In the studio, you can move the light, compare shading and finishes, and try challenges with an adaptive tutor. See `docs/STATUS.md` for verified progress.
 
 ## Layout
 
@@ -27,12 +27,17 @@ cd app && pnpm exec playwright install chromium    # once, for e2e tests
 
 | Command              | What it does                                                    |
 | -------------------- | --------------------------------------------------------------- |
-| `moon run app:dev`   | Dev server at http://localhost:5173                             |
+| `moon run app:dev`   | Serves both pages in development                               |
 | `moon run app:check` | lint + format check + typecheck + unit tests + production build |
-| `moon run app:e2e`   | Builds, serves on :4173 and runs the Playwright smoke tests     |
+| `moon run app:e2e`   | Builds, previews and runs the Playwright tests for both pages  |
 | `moon run app:build` | Production build into `app/dist/`                               |
 
-Inside `app/`, the same scripts are available as `pnpm <script>` (see `app/package.json`).
+| Server | Landing page (`/`) | Studio (`/studio/`) |
+| --- | --- | --- |
+| Development with `moon run app:dev` | [Landing](http://localhost:5173/) | [Studio](http://localhost:5173/studio/) |
+| Preview after `moon run app:build`, then `pnpm preview` from `app/` | [Landing](http://localhost:4173/) | [Studio](http://localhost:4173/studio/) |
+
+Individual scripts are available inside `app/` as `pnpm <script>`. See `app/package.json`.
 
 ## Docs
 

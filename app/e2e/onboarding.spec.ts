@@ -9,7 +9,7 @@ test('dismisses the first-visit Guide, adjusts light by keyboard, and opens Prog
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('studio/');
   const guide = page.getByRole('button', { name: 'Guide' });
   const dialog = page.getByRole('dialog', { name: 'Studio guide' });
   await expect(dialog.getByRole('heading')).toBeFocused();

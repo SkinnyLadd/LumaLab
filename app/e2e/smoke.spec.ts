@@ -7,7 +7,7 @@ test('production build loads without console errors', async ({ page }) => {
   });
   page.on('pageerror', (err) => errors.push(err.message));
 
-  await page.goto('/');
+  await page.goto('studio/');
   await expect(page.getByRole('heading', { level: 1, name: 'LumaLab.' })).toBeAttached();
   const canvas = page.locator('canvas');
   if (
@@ -36,7 +36,7 @@ test('shows a readable graphics error when WebGL2 is unavailable', async ({ page
       return type === 'webgl2' ? null : Reflect.apply(getContext, this, [type, ...args]);
     };
   });
-  await page.goto('/');
+  await page.goto('studio/');
   await expect(page.getByRole('alert')).toHaveText(
     'LumaLab needs WebGL2 to display the studio. Try a browser with WebGL2 enabled.',
   );

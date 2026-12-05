@@ -16,7 +16,22 @@ Only observed facts. Update in every PR.
 - **T7 Adaptive tutor and T6 follow-up: merged in PR #8** (reviewed by Claude: `app:check` 185/185 and `app:e2e` 8/8 re-run with the moon cache off; BKT values in the screenshots checked by hand). The tutor tracks mastery, escalates hints, adapts light tolerances, flags three attempt patterns, and recommends the next challenge. Reproduce the surface is playable from the picker.
 - **T8a Frustration-aware help, accessibility, performance and offline: merged in PR #9** (reviewed by Claude: `app:check` 218/218 and `app:e2e` 10/10 re-run with the moon cache off. The first re-run failed lint only because Codex had left a stray build copy in the ignored `app/e2e/test-results/`; it passed after that copy was deleted).
 - **T8b Redesign (direction E) and onboarding: merged in PR #10** (reviewed by Claude: `app:check` 226/226 and `app:e2e` 11/11 re-run with the moon cache off; screenshots and the lighting plot's azimuth mapping reviewed). Next: T8c (contextual cues) and T10 (landing page), run in parallel. Hosting (T11) awaits the team's decision. T5b waits for the Legion result and the team's G1 decision.
-- **T8c Contextual teaching cues: implemented and verified in `feat/t8c-cues`, awaiting review.**
+- **T8c Contextual teaching cues: merged in PR #11** (reviewed by Claude: `app:check` 251/251 and `app:e2e` 12/12 re-run with the moon cache off; cue logic and screenshots reviewed).
+- **T10 Landing page: merged in PR (this one)** (reviewed by Claude; see the T10 section).
+
+## T10
+
+The landing page opens at `/` and links to the studio at `/studio/`. The pinned SVG hero moves the sun and three shadows as the visitor scrolls. The four feature stories fade up once and stack at narrow widths. With reduced motion, the sun stays mid-arc and the stories are visible immediately.
+
+| Command | Observed result |
+| --- | --- |
+| `moon run app:check` | All seven tasks passed, including 229/229 Vitest tests across 26 files and the production build. |
+| `moon run app:e2e` | 16/16 Chromium tests passed on the production preview. The offline journey loaded both pages and both local fonts with zero off-origin requests. |
+| `moon run app:dev` | Both routes returned HTTP 200 and pointed to their respective React entries. |
+| Vite build with an in-memory module graph check | The landing entry and its shared React chunk contained zero three.js or studio modules. The studio loaded separate three.js core and WebGL chunks. |
+| Pinned Node 26.14.0 with headless Playwright Chromium | Captured the hero at 1440 px at the start and midpoint, the first feature story and the full page at 320 px. Document width was 320 CSS px at both a 320 px viewport and actual 200% zoom at an effective viewport width of 320 CSS px. Keyboard focus on Source had a solid 2 px outline. |
+
+Vite reported 10.07 kB (3.57 kB gzip) for the landing JavaScript entry and 52.81 kB (16.86 kB gzip) for the studio entry. Both load the 218.92 kB React chunk (68.42 kB gzip). The studio also loads 190.89 kB of three.js core (51.40 kB gzip) and 372.47 kB of three.js WebGL and controls (88.39 kB gzip). Screenshots are in the ignored `app/e2e/test-results/t10/` directory. Other browsers, screen reader speech, physical GPU performance and webcam behavior remain unverified. Codex implemented and tested T10 from the approved Direction E design.
 
 ## T8c
 

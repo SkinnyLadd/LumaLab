@@ -27,13 +27,23 @@ Exact versions are in `app/package.json` and `app/pnpm-lock.yaml`. No backend. S
 AGENTS.md  CLAUDE.md  README.md    agent rulebooks (tools expect them at root), overview
 docs/                              context, conventions, architecture, plan, status, proposal/
 app/                               the web app (moon project `app`); all code paths in docs are relative to here
-  package.json  pnpm-lock.yaml  moon.yml  vite/ts/eslint/prettier/playwright configs  index.html
+  package.json  pnpm-lock.yaml  moon.yml  vite/ts/eslint/prettier/playwright configs
 ```
+
+Vite builds two HTML entries. Both paths work on the dev server and production preview.
+
+| Route | HTML entry | React entry |
+| --- | --- | --- |
+| `/` | `index.html` | `src/landing/main.tsx` |
+| `/studio/` | `studio/index.html` | `src/main.tsx` |
+
+The pages share React, local fonts and design tokens. The landing page uses SVG for the scroll-driven illustration. Only the studio loads the app composition and the separate three.js core and WebGL chunks.
 
 ### Source tree (`app/`)
 
 ```
 src/
+  landing/     landing page, styles and pure illustration maths
   domain/      pure: state types, defaults, commands, reducer, validation, geometry helpers, challenges + checks
   store/       tiny external store (subscribe/getState/dispatch) + React hook via useSyncExternalStore
   graphics/    StudioRenderer + scene, lights, materials, shading/ (GLSL), picking, camera, sweep
