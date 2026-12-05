@@ -242,12 +242,13 @@ interface Attempt {
   light: LightState;
   surfaces: Record<ObjectId, SurfaceState>;
   result: ChallengeResult;
+  hintLevel: 0 | 1 | 2; // level shown for this attempt
 }
 ```
 
 - **Mastery (I1).** BKT is computed per concept with the documented constants `{ pInit 0.2, pLearn 0.15, pSlip 0.1, pGuess 0.2 }`. Each check updates every concept of the active challenge, treating `correct` as `result.passed`. The update is standard BKT: first the posterior given the observation, then the learning transition.
 - **Adaptive tolerance (I1).** When every concept of the active challenge has mastery ≥ 0.8, its light tolerances tighten from 10° / 0.15 to 5° / 0.08. `groundRadius` is the visible ring and never changes. `checkChallenge` uses `toleranceFor(tutor, challengeId)`. The challenge panel shows the tolerance in use and explains that it tightened because of mastery.
-- **Hint ladder (I1).** Each failed check raises that challenge's `hintLevel` by 1, up to a maximum of 2. A pass resets it to 0. The panel shows the hint for the current level, built from `result.metrics`. Level 0 gives the concept, for example "Shadows fall on the side opposite the light." Level 1 gives a qualitative direction, such as "Move the light further around to the left" or "Lower the light". Level 2 gives the exact correction, which is the check's own `feedback`. There is no in-scene ghost cue.
+- **Hint ladder (I1).** `hintLevel[challengeId]` is the level that the *next* failed check will show. On a failed check, the reducer records that level on the attempt (`Attempt.hintLevel`), then raises the stored level by 1, up to a maximum of 2. A pass resets it to 0. The panel shows the hint for the latest attempt at the level recorded on it, built from `result.metrics`, so the first failure shows level 0 and the second shows level 1. Level 0 gives the concept, for example "Shadows fall on the side opposite the light." Level 1 gives a qualitative direction, such as "Move the light further around to the left" or "Lower the light". Level 2 gives the exact correction, which is the check's own `feedback`. There is no in-scene ghost cue.
 - **Misconceptions (I2).** Rules have the form `(log, challengeId) → { id, explanation } | null`. They are pure and evaluated after each check. The latest match is shown with its explanation. At least these three rules are required:
   1. `light-toward-shadow` (shadowTarget): across the last two failed attempts, the light's ground projection moved closer to the target while the shadow moved further from it.
   2. `intensity-for-direction` (matchLight): intensity changed between the last two failed attempts while intensity was already within tolerance and direction was not.
