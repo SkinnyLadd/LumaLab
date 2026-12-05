@@ -12,7 +12,7 @@ Only observed facts. Update in every PR.
 - Proposal draft: `docs/proposal/LumaLab_Proposal.docx` (title page + 3 pages, TNR 12, single spacing; page count checked by exporting through MS Word). **Team must rewrite it in their own words before submitting** (brief: >5% GenAI → −5).
 - Gate runs are tracked in issue #5. On the T480, Ahsan reported an average of about 15 FPS on the gesture page, said the tracking felt smooth enough and found nothing else wrong. The Legion run is pending. The UI is functional but plain, so a UI and UX refinement pass is planned.
 - **T4 Shading models, finishes and light types: merged in PR #6** (reviewed by Claude: `app:check` 124/124 and `app:e2e` 4/4 re-run with the moon cache off; SwiftShader screenshots inspected).
-- **T6 Challenges, reference preview, resets and sweep: implemented on `feat/t6-challenges`** (reviewed by Claude: `app:check` 140/140 and `app:e2e` 6/6 re-run with the cache off before merging T4 in). A follow-up adds `reproduceSurface` to the picker, locks the surface and light-type controls during reference preview, and updates the canvas description. T5b waits for the Legion result and the team's G1 decision.
+- **T6 Challenges, reference preview, resets and sweep: merged in PR #7** (reviewed by Claude: `app:check` 154/154 and `app:e2e` 7/7 re-run with the cache off after merging T4 in; merged-build screenshots checked). Next: T7 (tutor I1 + I2), which also covers the T6 follow-up: the `reproduceSurface` picker entry, locking the surface and light-type controls during preview, and the canvas description. T5b waits for the Legion result and the team's G1 decision.
 
 ## T6
 
