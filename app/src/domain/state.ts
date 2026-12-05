@@ -1,3 +1,5 @@
+import type { TutorState } from '../tutor/types';
+
 export type ObjectId = 'sphere' | 'cube' | 'torusKnot';
 export type ShadingModel = 'flat' | 'gouraud' | 'phong' | 'pbr';
 export type Finish = 'matte' | 'glossy';
@@ -30,6 +32,7 @@ export interface StudioState {
   viewResetToken: number;
   gesture: GestureStatus;
   challengeResult: ChallengeResult | null;
+  tutor: TutorState;
 }
 
 export type Concept = 'direction' | 'intensity' | 'specular' | 'shading';

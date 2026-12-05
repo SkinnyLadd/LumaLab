@@ -1,3 +1,4 @@
+import { INITIAL_TUTOR_STATE } from '../tutor/learnerModel';
 import type { StudioState } from './state';
 
 export const INITIAL_STUDIO_STATE: StudioState = {
@@ -15,4 +16,5 @@ export const INITIAL_STUDIO_STATE: StudioState = {
   viewResetToken: 0,
   gesture: 'off',
   challengeResult: null,
+  tutor: INITIAL_TUTOR_STATE,
 };
