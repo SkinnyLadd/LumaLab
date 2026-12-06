@@ -8,9 +8,9 @@ Only observed facts. Update in every PR.
 - **T1 Domain core + store: merged in PR #1.** Includes scene and challenge setup data, light and shadow geometry, command arbitration, and the external store with a React selector hook.
 - **T2 Renderer greybox: merged in PR #2** (reviewed by Claude: `app:check` 57/57 and `app:e2e` 2/2 re-run with the moon cache off; headless-Chromium screenshots checked). The app opens a full-viewport studio with three primitives, a spotlight and marker, shadows, bounded orbit and zoom, and click selection. The renderer handles camera resets and time-based sweep playback from the store.
 - **T3 Explore studio: merged in PR #3** (reviewed by Claude: `app:check` 85/85 and `app:e2e` 3/3 re-run with the moon cache off; headless-Chromium screenshots checked at desktop width and 200% zoom).
-- **T5a Gesture spike: merged in PR #4** (reviewed by Claude: `app:check` 82/82 and `app:e2e` 2/2 with the cache off). After merging `main` into the branch, the combined suite passed 110/110 in 4 of 5 runs and e2e passed 3/3. In the remaining run, `app:test` exited with code 1 after reporting 34 tests from 6 files, and that failure did not reproduce. The production build contains about 38 MB of unreferenced MediaPipe assets under `dist/mediapipe/`. T5b uses those assets, but they must be removed if G1 is cut.
+- **T5a Gesture spike: merged in PR #4** (reviewed by Claude: `app:check` 82/82 and `app:e2e` 2/2 with the cache off). After merging `main` into the branch, the combined suite passed 110/110 in 4 of 5 runs and e2e passed 3/3. In the remaining run, `app:test` exited with code 1 after reporting 34 tests from 6 files, and that failure did not reproduce. The production build contains about 38 MB of MediaPipe assets under `dist/mediapipe/` that nothing references yet. T5b-2 will use them. T5b-1 checks whether the unused module-loader WASM, about 15 MB, can be dropped.
 - Proposal draft: `docs/proposal/LumaLab_Proposal.docx` (title page + 3 pages, TNR 12, single spacing; page count checked by exporting through MS Word). **Team must rewrite it in their own words before submitting** (brief: >5% GenAI → −5).
-- Gate runs are tracked in issue #5. On the T480, Ahsan reported an average of about 15 FPS on the gesture page, said the tracking felt smooth enough and found nothing else wrong. The Legion run is pending. The UI is functional but plain, so a UI and UX refinement pass is planned.
+- Gate runs are tracked in issue #5. On the T480, Ahsan reported an average of about 15 FPS on the gesture page, said the tracking felt smooth enough and found nothing else wrong. Hamza's Legion run failed the gate on reliability (see Gate results). The UI is functional but plain, so a UI and UX refinement pass is planned.
 - **T4 Shading models, finishes and light types: merged in PR #6** (reviewed by Claude: `app:check` 124/124 and `app:e2e` 4/4 re-run with the moon cache off; SwiftShader screenshots inspected).
 - **T6 Challenges, reference preview, resets and sweep: merged in PR #7** (reviewed by Claude: `app:check` 154/154 and `app:e2e` 7/7 re-run with the cache off after merging T4 in; merged-build screenshots checked).
 - **T7 Adaptive tutor and T6 follow-up: merged in PR #8** (reviewed by Claude: `app:check` 185/185 and `app:e2e` 8/8 re-run with the moon cache off; BKT values in the screenshots checked by hand). The tutor tracks mastery, escalates hints, adapts light tolerances, flags three attempt patterns, and recommends the next challenge. Reproduce the surface is playable from the picker.
@@ -18,9 +18,10 @@ Only observed facts. Update in every PR.
 - **T8b Redesign (direction E) and onboarding: merged in PR #10** (reviewed by Claude: `app:check` 226/226 and `app:e2e` 11/11 re-run with the moon cache off; screenshots and the lighting plot's azimuth mapping reviewed).
 - **T8c Contextual teaching cues: merged in PR #11** (reviewed by Claude: `app:check` 251/251 and `app:e2e` 12/12 re-run with the moon cache off; cue logic and screenshots reviewed).
 - **T10 Landing page and two-page build: merged in PR #12** (reviewed by Claude: `app:check` 254/254 and `app:e2e` 17/17 re-run with the moon cache off after merging T8c; hero screenshot and scroll wiring reviewed). The landing page is at `/` and the studio at `/studio/`.
-- **T11 Hosting: merged in PR #13. Live at https://lumalab-studio.pages.dev** (landing `/`, studio `/studio/`), deployed by GitHub Actions to Cloudflare Pages. On 2026-12-06 Claude checked production and the PR preview in headless Chromium. Both pages returned 200 with no console or page errors and no off-origin requests, `_headers` was applied, and the studio canvas rendered. The first CI run failed because moon needs the base branch, and it passed with a full-history checkout. Wrangler 4.108+ redirects AI-agent `pages` commands for new projects to Workers, so the project was created with `--force`. An interrupted first attempt left nothing behind, as checked through the Cloudflare API. **Feature freeze is now in effect**, apart from T5b, which still depends on the gesture gate.
+- **T11 Hosting: merged in PR #13. Live at https://lumalab-studio.pages.dev** (landing `/`, studio `/studio/`), deployed by GitHub Actions to Cloudflare Pages. On 2026-12-06 Claude checked production and the PR preview in headless Chromium. Both pages returned 200 with no console or page errors and no off-origin requests, `_headers` was applied, and the studio canvas rendered. The first CI run failed because moon needs the base branch, and it passed with a full-history checkout. Wrangler 4.108+ redirects AI-agent `pages` commands for new projects to Workers, so the project was created with `--force`. An interrupted first attempt left nothing behind, as checked through the Cloudflare API. **Feature freeze is now in effect.** On 2026-12-06 the team made T5b the one exception (issue #14).
 - Known nit: when the first-visit guide opens, its heading shows a focus rectangle (programmatic focus).
-- Tooling flake: on Windows, moon twice reported "Failed to kill child process" and failed a task (`app:test` once, `app:build` once). Both passed on an immediate re-run, and the same commands run directly passed. CI on Linux has not shown it. T5b waits for the Legion gesture result (issue #5) and the team's G1 decision.
+- Tooling flake: on Windows, moon twice reported "Failed to kill child process" and failed a task (`app:test` once, `app:build` once). Both passed on an immediate re-run, and the same commands run directly passed. CI on Linux has not shown it.
+- **T5b Gesture: assigned to Hamza (issue #14), not started.** It is split into T5b-1 (hardening and retest) and T5b-2 (studio integration). Ahsan and Claude review the PRs.
 
 ## T10
 
@@ -273,20 +274,26 @@ Notes:
 
 ## Not yet verified
 
-- Anything on Hamza's Legion (demo machine).
+- Hamza's Legion (demo machine) beyond the gesture spike run: studio visuals, FPS and the core journeys.
 - Hardware-accelerated WebGL2 / GPU behaviour and webcam.
 - Branch protection: not configured (private repo; see the T0 handoff).
 
 ## Gate results
 
 - Vertical-slice gate: Ahsan reported "T3 is all good" on 2026-12-06 and closed it in issue #5. No separate unassisted run by an unfamiliar teammate was recorded.
-- Gesture gate (Day 2): **T480** averaged about 15 FPS, below the gate's more than 30 FPS criterion. Ahsan judged it smooth enough. Trial counts were not reported. **Legion** is pending. A G1 decision is open (see the T5a section).
+- Gesture gate (Day 2): **failed on reliability.**
+  - **T480:** averaged about 15 FPS, below the gate's more than 30 FPS criterion. Ahsan judged it smooth enough. Trial counts were not reported.
+  - **Legion (Hamza, issue #5):** 20 of 24 finished trials passed (83%; the bar is 18/20), with 31 accidental engages in 50 engage–move–release cycles. FPS (81.5), drift (0) and jumps (0) met the criteria.
+- **G1 decision (team, 2026-12-06):** ship G1 anyway, off by default, as an override and not a gate pass.
+  - **Working explanation:** low contrast between the hand and the background. This is a hypothesis and has not been tested.
+  - **Code observations:** the spike used the default pinch thresholds without calibration and engaged on a single frame below the threshold.
+  - **Next step:** T5b-1 addresses both and reruns the trials before integration (issue #14).
 
 ## T5a gesture gate
 
-**Gate partly run.** The T480 result is in the table below. The Legion run is pending.
+**Gate run on both machines and failed on reliability.** The results are in the table below, and the team's decision is under Gate results.
 
-The T480 page loop averaged about 15 FPS. Inference runs synchronously on the main thread inside that loop, so if T5b integrated it unchanged, the studio's frame rate would likely drop by a similar amount while gesture is on. Before deciding G1, the team should look at the Legion numbers. If G1 goes ahead, T5b should try the GPU delegate and/or move inference off the main thread, then measure the studio's FPS with gesture enabled.
+The T480 page loop averaged about 15 FPS. Inference runs synchronously on the main thread inside that loop, so if T5b integrated it unchanged, the studio's frame rate would likely drop by a similar amount while gesture is on. T5b-1 tries the GPU delegate, and T5b-2 measures the studio's FPS with gesture enabled.
 
 The spike runs from the dev server with a local MediaPipe model and CPU inference. Its light marker and trial totals live in the page. The production build has no spike entry point or camera integration. The model and WASM are copied as unreferenced static assets by Vite's public-directory handling. Attribution and hashes are in [ATTRIBUTION.md](ATTRIBUTION.md).
 
@@ -310,4 +317,4 @@ Real webcam, representative lighting, physical GPU and hardware FPS on the T480 
 | Machine | Person | Trials passed/20 | Drift | Jumps | Accidental engages | FPS | Inference ms (median/p95) | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | T480 | Ahsan | not reported | | | | ~15 (average) | | Reported in issue #5 as smooth enough, with nothing else wrong |
-| Legion | | | | | | | | |
+| Legion | Hamza | 20 of 24 finished (page counter: 20/20) | 0 | 0 | 31 | 81.5 (average) | 29.1 / 34.7 | 50 cycles, 9,217 inferences. Edge-case notes not supplied. Default thresholds, no calibration |
