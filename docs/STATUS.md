@@ -36,7 +36,9 @@ The installed MediaPipe 1.3.0 resolver selects the classic loader and WASM with 
 | Command | Observed result |
 | --- | --- |
 | `gh issue view 14` | The sandbox blocked the connection to GitHub's API. Implementation followed the supplied ticket and local architecture contract. |
-| `moon run app:check`, `moon run app:e2e` and `moon run app:dev -- --port 5175` | Moon 2.6.0 exited with `app::missing_home_dir` before tasks could start. Verification used the pinned executables directly. |
+| `moon run app:check`, `moon run app:e2e` and `moon run app:dev -- --port 5175` (Codex sandbox) | Moon 2.6.0 exited with `app::missing_home_dir` before tasks could start. Verification used the pinned executables directly. |
+| `MOON_CACHE=off moon run app:check` (Claude review, outside the sandbox) | All 7 tasks completed. Vitest passed 272/272 across 30 files. |
+| `MOON_CACHE=off moon run app:e2e` (Claude review) | 17/17 Chromium journeys passed. `dist/spike` was absent, `dist/mediapipe/wasm/` held only the classic pair and notice, and no studio JavaScript asset contained `getUserMedia` or `HandLandmarker`. |
 | `node node_modules/eslint/bin/eslint.js . --ignore-pattern public/mediapipe/wasm/`, `node node_modules/prettier/bin/prettier.cjs --check .` and `node node_modules/typescript/bin/tsc --noEmit` from `app/` | All three exited 0. |
 | `node node_modules/vitest/vitest.mjs run --maxWorkers=2` from `app/` | 272/272 tests passed across 30 files. The initial run without a worker cap reported worker startup timeouts and one studio test timeout. |
 | `node node_modules/@playwright/test/cli.js test --workers=2` from `app/` | 17/17 Chromium tests passed and Playwright exited 0. The web server built and served production using the existing dependencies after sandbox lock warnings from pnpm. The Vite preview process was stopped manually after the tests completed so the runner could finish teardown. |
