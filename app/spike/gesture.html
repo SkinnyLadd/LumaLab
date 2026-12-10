@@ -8,6 +8,7 @@
       content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self'; media-src 'self' blob:; img-src 'self' data:; base-uri 'none'; form-action 'none'"
     />
     <title>LumaLab gesture spike</title>
+    <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/input/gesture/spike/spike.css" />
   </head>
   <body>
@@ -15,7 +16,10 @@
       <h1>Gesture gate</h1>
       <section aria-labelledby="camera-heading">
         <h2 id="camera-heading">Camera and light</h2>
-        <button id="camera" type="button">Start camera</button>
+        <div class="buttons">
+          <button id="camera" type="button">Start camera</button>
+          <button id="calibrate" type="button" disabled>Calibrate</button>
+        </div>
         <p id="state" role="status">Camera off</p>
         <div class="views">
           <video id="preview" muted playsinline aria-label="Mirrored camera preview"></video>
@@ -29,14 +33,26 @@
             <figcaption id="direction"></figcaption>
           </figure>
         </div>
+        <p id="thresholds">Using default thresholds.</p>
+        <p id="calibration-status">
+          <span id="calibration-instruction" role="status"></span>
+          <span id="calibration-countdown" aria-hidden="true"></span>
+        </p>
+        <p id="delegate">Delegate: —</p>
+        <p id="quality">Tracking quality (last 2 s): —</p>
+        <p id="quality-advice" role="status" hidden>
+          Use a plain background and light your hand from the front.
+        </p>
         <p id="performance">Page loop — FPS · Inference median — ms · 95th percentile — ms</p>
       </section>
       <section aria-labelledby="trials-heading">
         <h2 id="trials-heading">Trial recorder</h2>
         <ol>
           <li>
-            On each machine, reload before each person and run 20 intentional trials in normal
-            light. Start with an open hand and press <strong>Start trial</strong>.
+            Reload before each condition and person. Start the camera and select
+            <strong>Calibrate</strong> with your hand open. Hold each pose until the countdown
+            changes. Start each of the 20 intentional trials with an open hand and press
+            <strong>Start trial</strong>.
           </li>
           <li>
             Pinch, move the marker at least 5°, then release. Move your open hand for one second and
@@ -44,8 +60,8 @@
             <strong>Finish trial</strong> even if the gesture failed.
           </li>
           <li>
-            Copy the results. Each machine needs at least 18/20 successes, zero drift and jumps, and
-            over 30 FPS. Note accidental engages.
+            Enter the condition and copy the results. Condition B (plain backdrop, front light)
+            needs at least 18/20 passes, at most 5 accidental engages, and zero drift and jumps.
           </li>
           <li>
             Separately try denying permission, starting without a camera, tracking in poor light,
@@ -54,6 +70,8 @@
             required. Record what you observe.
           </li>
         </ol>
+        <label for="condition">Condition</label>
+        <input id="condition" type="text" placeholder="A: original background" />
         <div class="buttons">
           <button id="trial" type="button" disabled>Start trial</button>
           <button id="accidental" type="button" disabled>Flag accidental engage</button>
@@ -62,7 +80,7 @@
         <p id="counts"></p>
         <p id="trial-status" role="status"></p>
         <label for="result">Plain-text results</label>
-        <textarea id="result" rows="6" readonly></textarea>
+        <textarea id="result" rows="10" readonly></textarea>
         <p id="copy-status" role="status"></p>
       </section>
     </main>

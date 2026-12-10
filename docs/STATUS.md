@@ -23,6 +23,40 @@ Only observed facts. Update in every PR.
 - Tooling flake: on Windows, moon twice reported "Failed to kill child process" and failed a task (`app:test` once, `app:build` once). Both passed on an immediate re-run, and the same commands run directly passed. CI on Linux has not shown it.
 - **T5b Gesture: in progress (issue #14).** It is split into T5b-1 (hardening and retest) and T5b-2 (studio integration). Codex implements both, Claude reviews and Ahsan merges. Hamza runs the Legion retest and the real-camera checks.
 
+## T5b-1
+
+The dev-only gesture spike waits for 100 ms of consecutive fresh frames below the engage threshold. It freezes the marker through dwell, re-baselines on the completing frame and releases immediately above the release threshold. Cancel, hand loss and a frame gap over 150 ms disarm engagement. An open hand is required to rearm.
+
+The adapter sets MediaPipe detection, presence and tracking confidence to 0.7. It also treats a handedness score below 0.7 or a wrist-to-middle-MCP span under 5% of the image width as a missing hand. It tries GPU first and retries on CPU if GPU model creation rejects. It reports the selected delegate and rolling tracking quality over two seconds. The spike shows setup advice below 60%.
+
+Calibration collects 1.5 seconds of open-hand samples and 1.5 seconds of pinch samples. It uses fresh, usable hand frames and the pose medians to set the thresholds. The spike uses defaults when the samples cannot support a calibrated threshold pair. Thresholds are held in memory and can be recalibrated. The copied summary includes the condition, thresholds and their source, last successful delegate, and the share of all sampled frames that contained a usable hand.
+
+The installed MediaPipe 1.3.0 resolver selects the classic loader and WASM with `useModule: false`, independent of the delegate. The asset script copies that pair and removes the generated module-loader pair, saving 15,273,548 bytes. File sizes and hashes are in [ATTRIBUTION.md](ATTRIBUTION.md).
+
+| Command | Observed result |
+| --- | --- |
+| `gh issue view 14` | The sandbox blocked the connection to GitHub's API. Implementation followed the supplied ticket and local architecture contract. |
+| `moon run app:check`, `moon run app:e2e` and `moon run app:dev -- --port 5175` | Moon 2.6.0 exited with `app::missing_home_dir` before tasks could start. Verification used the pinned executables directly. |
+| `node node_modules/eslint/bin/eslint.js . --ignore-pattern public/mediapipe/wasm/`, `node node_modules/prettier/bin/prettier.cjs --check .` and `node node_modules/typescript/bin/tsc --noEmit` from `app/` | All three exited 0. |
+| `node node_modules/vitest/vitest.mjs run --maxWorkers=2` from `app/` | 272/272 tests passed across 30 files. The initial run without a worker cap reported worker startup timeouts and one studio test timeout. |
+| `node node_modules/@playwright/test/cli.js test --workers=2` from `app/` | 17/17 Chromium tests passed and Playwright exited 0. The web server built and served production using the existing dependencies after sandbox lock warnings from pnpm. The Vite preview process was stopped manually after the tests completed so the runner could finish teardown. |
+| `node scripts/copy-gesture-wasm.mjs` and `node node_modules/vite/bin/vite.js --port 5175` from `app/` | Prepared the classic pair and notice and served the spike on localhost. |
+| `node app/e2e/test-results/t5b1/smoke.mjs` | Headless Chromium with a fake camera and SwiftShader loaded the model, reported the GPU delegate, displayed both pose countdowns and kept defaults with an explanation. It showed the setup advice and copied the summary with condition A and 0% tracking quality. Stop cleared the preview and ended the video track. No off-origin requests or page errors. The page's content security policy blocked the SDK's telemetry attempt. |
+| `Test-Path app/dist/spike` and `rg -l 'getUserMedia\|HandLandmarker' app/dist/assets -g '*.js'` | The production preview build contained the studio entry. The spike path test returned false and the bundle search returned zero matches. The only generated files in `dist/mediapipe/wasm/` were the classic pair and notice. |
+| `git diff --check` | Passed. |
+
+All three MediaPipe requests returned HTTP 200 from `http://localhost:5175`. The paths were `/mediapipe/wasm/vision_wasm_internal.js`, `/mediapipe/wasm/vision_wasm_internal.wasm` and `/mediapipe/hand_landmarker.task`. The smoke script and its output are in the ignored `app/e2e/test-results/t5b1/` directory.
+
+Real webcams, calibration with real hands, physical GPU behavior and FPS on the T480 and Legion, and the human reliability retest remain unverified. The fake-camera smoke used software rendering. The SDK does not expose a model handle when `createFromOptions` rejects. The adapter closes any model it receives after its camera session was stopped.
+
+### Retest protocol for Hamza
+
+1. Start `moon run app:dev` and open `http://localhost:5173/spike/gesture.html` in Chromium. If the port is occupied, run `moon run app:dev -- --port 5175` and use that port. Use an anonymised person ID. Reload before each person and each condition so the recorder starts empty.
+2. Run **A: original background** and then **B: plain backdrop, front light**. For each condition, enter that label in **Condition**, start the camera and select **Calibrate** with an open hand. Follow the open-hand and pinch countdowns. If the spike still reports default thresholds, repeat calibration and record any difficulties.
+3. Follow the T5a trial procedure for each condition. Run 20 intentional trials beginning with an open hand. Start each trial, pinch, move the marker at least 5°, release, and move the open hand for one second to check for drift. Flag an unintended engage and finish every attempt, including failures.
+4. Select **Copy results** before running edge cases. Save both summaries verbatim with machine, person ID and notes. In B, the bar is **at least 18/20 passes, at most 5 accidental engages, 0 drift and 0 jumps**. Record the FPS, inference times and tracking quality from each summary.
+5. In separate runs, repeat the T5a checks for denied permission, no camera, poor lighting, loss and reacquisition while pinched, and repeated starts and stops. Record the outcomes. T5b-2 follows after review, merge and a retest that meets the bar.
+
 ## T10
 
 The landing page opens at `/` and links to the studio at `/studio/`. The pinned SVG hero moves the sun and three shadows as the visitor scrolls. The four feature stories fade up once and stack at narrow widths. With reduced motion, the sun stays mid-arc and the stories are visible immediately.
