@@ -15,8 +15,8 @@ Delegation: Claude dispatches implementation tickets to Codex through the Codex 
 | T5a | Gesture spike + gate                                                  | 2   | T1                          |
 | T4  | Shading models, finishes, light types                                 | 3   | T2                          |
 | T6  | Challenges, reference preview, resets, light sweep                    | 3   | T3                          |
-| T5b-1 | Gesture hardening + retest (Hamza)                                  | 5   | T5a                         |
-| T5b-2 | Gesture studio integration (Hamza)                                  | 5   | T5b-1 + retest bar          |
+| T5b-1 | Gesture hardening + retest                                          | 5   | T5a                         |
+| T5b-2 | Gesture studio integration                                          | 5   | T5b-1 + retest bar          |
 | T7  | Tutor: learner model, hints, adaptive tolerance, misconceptions       | 4   | T6                          |
 | T8a | Frustration-aware help, a11y, perf, offline                          | 4   | T7                          |
 | T8b | Redesign (direction E) + onboarding                                   | 4   | T8a                         |
@@ -75,9 +75,9 @@ Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESL
 - **Acceptance:** unit tests for each check (pass/fail at tolerance boundaries, wraparound); reference toggle never mutates current state; manual light input stops the sweep; Playwright: complete `matchLight` via controls.
 - **Split with T4:** `reproduceSurface` can only be solved with T4's surface controls. T6 implements and unit-tests its check and reference data. The challenge picker offers only `shadowTarget` and `matchLight`, and a follow-up adds `reproduceSurface` to the picker and e2e once T4 and T6 are both merged. T6 also rounds displayed light values, since sweep ticks are fractional. It also lets global shortcuts work while a button has focus; only text-entry, range and radio controls keep their keys.
 
-### T5b — Gesture (Hamza, issue #14)
+### T5b — Gesture (issue #14)
 
-The gesture gate failed on reliability (STATUS, Gate results), and the team decided to ship G1 anyway, off by default. T5b is the only exception to the feature freeze. It is split into two PRs, and Hamza implements both instead of Codex. The full checklists are in issue #14.
+The gesture gate failed on reliability (STATUS, Gate results), and the team decided to ship G1 anyway, off by default. T5b is the only exception to the feature freeze. It is split into two PRs. Codex implements both, Claude reviews and Ahsan merges. Hamza runs the Legion retest and the real-camera checks. The full checklists are in issue #14.
 
 - **T5b-1: Hardening and retest.**
   - **Goal:** an engage dwell of about 100 ms in `PinchMachine` and a `cancel()` method; confidence gating and a minimum palm size in `CameraAdapter` and `measureHand`; calibration on the spike page; the GPU delegate with a CPU fallback; a tracking-quality readout with setup advice; and removal of the unused module-loader WASM if only the classic loader runs.

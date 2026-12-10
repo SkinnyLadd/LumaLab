@@ -134,11 +134,12 @@ type Command =
   | { type: 'dismissHelp' }
   | { type: 'tutorRevealCorrection' }
   | { type: 'tutorForget' }
-  | { type: 'tutorLoad'; mastery: Partial<Record<Concept, number>> };
+  | { type: 'tutorLoad'; mastery: Partial<Record<Concept, number>> }
+  | { type: 'setGestureStatus'; status: GestureStatus }; // T5b-2
 type InputSource = 'ui' | 'keyboard' | 'gesture' | 'sweep';
 ```
 
-T5 may add gesture commands in its own ticket.
+`setGestureStatus` is dispatched only by the gesture controller (§10). It mirrors the controller's camera and pinch state into the store, which then drives the UI and the light marker. Moving to `'engaged'` also stops the sweep (rule 6). The other values are stored as they are.
 
 ### Mode semantics
 
@@ -152,7 +153,7 @@ T5 may add gesture commands in its own ticket.
 ### Arbitration rules (reducer-enforced)
 
 1. **Conventional light input** = `setLightDirection` / `nudgeLight` / `setIntensity` with `source` `ui` or `keyboard`, plus `setLightType` (which has no source field and is always conventional). It stops the sweep (`playing: false`, `startedAt: null`) and, if `gesture === 'engaged'`, sets `gesture` to `'ready'`: the hand is still tracked, but the user must release and pinch again (T5's pinch machine enforces the release).
-2. Light commands with `source: 'gesture'` are ignored unless the gesture state is `engaged`.
+2. Light commands with `source: 'gesture'` are ignored unless the gesture state is `engaged`. They are also ignored while `referencePreview` is on (T5b-2), which matches the UI lock.
 3. `setReferencePreview` never changes `light` or `surfaces`. Challenge checks always use the current state, never the reference.
 4. `resetChallenge` restores that challenge's documented start state (light + surfaces) and clears `challengeResult`; it does not touch the camera. `resetView` only increments `viewResetToken`.
 5. With `prefers-reduced-motion`, `playSweep` is still allowed when explicitly pressed, but never autoplays.
@@ -296,7 +297,20 @@ interface Attempt {
 ## 10. Gesture (`src/input/gesture/`, T5)
 
 - `CameraAdapter`: start/stop `getUserMedia`, owns the `HandLandmarker` (VIDEO mode, `numHands: 1`), runs `detectForVideo` on the main thread throttled to ≤30 Hz with one detection in flight. Emits `{landmarks, t} | {none, t}`. Stops all tracks on disable/dispose. A worker is only considered if measured FPS suffers.
+  - **Confidence (T5b-1):** the detection, presence and tracking confidences are set to 0.7. A result whose handedness score is below 0.7 is emitted as `{none, t}`.
+  - **Delegate (T5b-1):** it tries `'GPU'` first and falls back to `'CPU'` if model creation fails. It reports which delegate ran.
+  - **Quality (T5b-1):** it reports tracking quality as the share of the last 2 s of frames that contained a hand. Below 60%, the UI advises a plain background and front lighting.
 - `PinchMachine` (pure): states `off | requesting | unavailable | searching | ready | engaged | lost`; input = landmark frames; output = state + relative deltas. Hysteresis thresholds (engage < release), normalised by palm size (wrist → middle MCP), from calibration. Re-baselines on engage; ignores frames older than 150 ms.
+  - **Engage dwell (T5b-1):** the ratio must stay below `engage` for `ENGAGE_DWELL_MS` (100 ms) of consecutive fresh frames before the state becomes `engaged`. A frame at or above `engage` restarts the dwell. Release stays immediate. The dwell exists because the Legion gate run recorded 31 accidental engages from single-frame landmark jitter.
+  - **Palm-size floor (T5b-1):** a hand whose palm size is below `MIN_PALM_SIZE` counts as no hand.
+  - **`cancel()` (T5b-1):** forces `ready` and disarms, so the next engage needs an open hand first. The controller calls it when the store moves `engaged` to `ready` because of conventional input (rule 1).
+- Calibration: two timed poses of 1.5 s each, open hand and then pinch. They are fed to `calibrate()`, and the result builds the `PinchMachine`. Thresholds are kept in memory only.
+- `GestureController` (T5b-2, `gestureController.ts`):
+  - **Wiring:** it connects the adapter, machine, mapping and store, and it is the only code that dispatches `setGestureStatus`.
+  - **Lazy loading:** `@mediapipe/tasks-vision` is loaded with a dynamic `import()` when the user turns gesture on. The camera-free studio never downloads it.
+  - **Sampling:** it samples on `video.requestVideoFrameCallback` while gesture is on. This is the one documented exception to "one animation loop". It runs only while the camera delivers frames, and it never renders.
+  - **Stopping:** it stops the tracks on disable, unmount and `visibilitychange` to hidden.
+  - **Fallback offer:** within 60 s, either 3 tracking losses or 3 short engages (under 300 ms with under 2° of movement) trigger a dismissible suggestion to use the sliders.
 - `OneEuroFilter` (pure): params `minCutoff`, `beta`, `dCutoff`, documented. Applied to the pinch midpoint.
 - Mapping: x (mirrored preview) → azimuth, y → elevation, gain in degrees per normalised unit; dispatched as `nudgeLight` with `source: 'gesture'` at ≤30 Hz.
 - All transition logic is tested with synthetic landmark sequences.

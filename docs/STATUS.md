@@ -21,7 +21,7 @@ Only observed facts. Update in every PR.
 - **T11 Hosting: merged in PR #13. Live at https://lumalab-studio.pages.dev** (landing `/`, studio `/studio/`), deployed by GitHub Actions to Cloudflare Pages. On 2026-12-06 Claude checked production and the PR preview in headless Chromium. Both pages returned 200 with no console or page errors and no off-origin requests, `_headers` was applied, and the studio canvas rendered. The first CI run failed because moon needs the base branch, and it passed with a full-history checkout. Wrangler 4.108+ redirects AI-agent `pages` commands for new projects to Workers, so the project was created with `--force`. An interrupted first attempt left nothing behind, as checked through the Cloudflare API. **Feature freeze is now in effect.** On 2026-12-06 the team made T5b the one exception (issue #14).
 - Known nit: when the first-visit guide opens, its heading shows a focus rectangle (programmatic focus).
 - Tooling flake: on Windows, moon twice reported "Failed to kill child process" and failed a task (`app:test` once, `app:build` once). Both passed on an immediate re-run, and the same commands run directly passed. CI on Linux has not shown it.
-- **T5b Gesture: assigned to Hamza (issue #14), not started.** It is split into T5b-1 (hardening and retest) and T5b-2 (studio integration). Ahsan and Claude review the PRs.
+- **T5b Gesture: in progress (issue #14).** It is split into T5b-1 (hardening and retest) and T5b-2 (studio integration). Codex implements both, Claude reviews and Ahsan merges. Hamza runs the Legion retest and the real-camera checks.
 
 ## T10
 
