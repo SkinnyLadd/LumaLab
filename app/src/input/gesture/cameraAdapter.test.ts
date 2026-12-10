@@ -1,11 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CameraAdapter } from './cameraAdapter';
+import { CameraAdapter, toGestureFrame } from './cameraAdapter';
 
 const vision = vi.hoisted(() => ({ resolve: vi.fn(), create: vi.fn() }));
 vi.mock('@mediapipe/tasks-vision', () => ({
   FilesetResolver: { forVisionTasks: vision.resolve },
   HandLandmarker: { createFromOptions: vision.create },
 }));
+
+function resultFor(...scores: number[]) {
+  const landmarks = Array.from({ length: 21 }, (_, i) => ({
+    x: 0.5,
+    y: i === 0 ? 0.75 : 0.5,
+    z: 0,
+    visibility: 1,
+  }));
+  return {
+    landmarks: [landmarks],
+    handedness: [scores.map((score) => ({ score, index: 0, categoryName: '', displayName: '' }))],
+  };
+}
 
 function setup() {
   const track = Object.assign(new EventTarget(), { readyState: 'live', stop: vi.fn() });
@@ -22,7 +35,10 @@ function setup() {
   vi.spyOn(video, 'videoHeight', 'get').mockReturnValue(480);
   const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
 
-  const model = { close: vi.fn(), detectForVideo: vi.fn().mockReturnValue({ landmarks: [] }) };
+  const model = {
+    close: vi.fn(),
+    detectForVideo: vi.fn().mockReturnValue({ landmarks: [], handedness: [] }),
+  };
   vision.resolve.mockResolvedValue({});
   vision.create.mockResolvedValue(model);
   const onStatus = vi.fn();
@@ -48,6 +64,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('toGestureFrame', () => {
+  it('rejects a hand without a category or with a top handedness score below 0.7', () => {
+    expect(toGestureFrame(resultFor(0.5, 0.69), 4 / 3, 42)).toEqual({ none: true, t: 42 });
+    expect(toGestureFrame(resultFor(), 4 / 3, 42)).toEqual({ none: true, t: 42 });
+  });
+
+  it('accepts the top score at the threshold even when the categories are unsorted', () => {
+    const result = resultFor(0.3, 0.7);
+    expect(toGestureFrame(result, 4 / 3, 42)).toEqual({
+      landmarks: result.landmarks[0],
+      aspectRatio: 4 / 3,
+      t: 42,
+    });
+  });
+
+  it('reports a confidently classified but too-small hand as missing', () => {
+    const result = resultFor(0.9);
+    const wrist = result.landmarks[0]?.[0];
+    if (wrist) wrist.y = 0.52;
+    expect(toGestureFrame(result, 4 / 3, 42)).toEqual({ none: true, t: 42 });
+  });
+});
+
 describe('CameraAdapter', () => {
   it('loads local assets on start and stops tracks, closes the model and prevents later inference', async () => {
     const { adapter, clock, getUserMedia, model, onFrame, onStatus, track, secondTrack, video } =
@@ -56,16 +95,22 @@ describe('CameraAdapter', () => {
     expect(getUserMedia).not.toHaveBeenCalled();
     await adapter.start();
     expect(getUserMedia).toHaveBeenCalledWith({ video: true, audio: false });
-    expect(vision.resolve).toHaveBeenCalledWith('/mediapipe/wasm');
+    expect(vision.resolve).toHaveBeenCalledWith('/mediapipe/wasm', false);
     expect(vision.create).toHaveBeenCalledWith(
       {},
       {
-        baseOptions: { modelAssetPath: '/mediapipe/hand_landmarker.task', delegate: 'CPU' },
+        baseOptions: { modelAssetPath: '/mediapipe/hand_landmarker.task', delegate: 'GPU' },
         runningMode: 'VIDEO',
         numHands: 1,
+        minHandDetectionConfidence: 0.7,
+        minHandPresenceConfidence: 0.7,
+        minTrackingConfidence: 0.7,
       },
     );
-    expect(onStatus.mock.calls).toEqual([[{ state: 'requesting' }], [{ state: 'running' }]]);
+    expect(onStatus.mock.calls).toEqual([
+      [{ state: 'requesting' }],
+      [{ state: 'running', delegate: 'GPU' }],
+    ]);
     adapter.sample();
     expect(onFrame).toHaveBeenCalledWith({ none: true, t: 0 }, 0);
     video.currentTime = 0.03;
@@ -73,10 +118,14 @@ describe('CameraAdapter', () => {
     adapter.sample();
     expect(model.detectForVideo).toHaveBeenCalledTimes(1);
     clock.mockReturnValue(34);
-    const landmarks = [{ x: 0, y: 0 }];
-    model.detectForVideo.mockReturnValueOnce({ landmarks: [landmarks] });
+    const result = resultFor(0.9);
+    model.detectForVideo.mockReturnValueOnce(result);
     adapter.sample();
-    expect(onFrame).toHaveBeenLastCalledWith({ landmarks, aspectRatio: 4 / 3, t: 34 }, 0);
+    expect(onFrame).toHaveBeenLastCalledWith(
+      { landmarks: result.landmarks[0], aspectRatio: 4 / 3, t: 34 },
+      0,
+    );
+    expect(adapter.trackingQuality(34)).toBe(0.5);
     clock.mockReturnValue(100);
     adapter.sample();
     expect(model.detectForVideo).toHaveBeenCalledTimes(2);
@@ -89,7 +138,40 @@ describe('CameraAdapter', () => {
     expect(secondTrack.stop).toHaveBeenCalledTimes(1);
     expect(model.close).toHaveBeenCalledTimes(1);
     expect(video.srcObject).toBeNull();
+    expect(adapter.trackingQuality(100)).toBeUndefined();
+    expect(adapter.averageTrackingQuality).toBe(0.5);
     expect(model.detectForVideo).toHaveBeenCalledTimes(2);
+    expect(onStatus).toHaveBeenLastCalledWith({ state: 'off' });
+  });
+
+  it('tries GPU before falling back to CPU and reports the delegate in use', async () => {
+    const { adapter, model, onStatus, track } = setup();
+    vision.create.mockRejectedValueOnce(new Error('GPU unavailable'));
+    await adapter.start();
+    expect(vision.create.mock.calls.map(([, options]) => options.baseOptions.delegate)).toEqual([
+      'GPU',
+      'CPU',
+    ]);
+    expect(onStatus).toHaveBeenLastCalledWith({ state: 'running', delegate: 'CPU' });
+    expect(track.stop).not.toHaveBeenCalled();
+    adapter.stop();
+    expect(model.close).toHaveBeenCalledOnce();
+  });
+
+  it('skips CPU fallback when camera stop precedes the GPU rejection', async () => {
+    const { adapter, onStatus } = setup();
+    let reject!: (error: Error) => void;
+    vision.create.mockReturnValueOnce(
+      new Promise((_resolve, rejectGpu) => {
+        reject = rejectGpu;
+      }),
+    );
+    const pending = adapter.start();
+    await vi.waitFor(() => expect(vision.create).toHaveBeenCalledOnce());
+    adapter.stop();
+    reject(new Error('GPU unavailable'));
+    await pending;
+    expect(vision.create).toHaveBeenCalledOnce();
     expect(onStatus).toHaveBeenLastCalledWith({ state: 'off' });
   });
 
@@ -155,7 +237,7 @@ describe('CameraAdapter', () => {
     expect(stoppedModel.close).toHaveBeenCalledOnce();
     expect(model.close).not.toHaveBeenCalled();
     expect(vision.create).toHaveBeenCalledTimes(2);
-    expect(onStatus).toHaveBeenLastCalledWith({ state: 'running' });
+    expect(onStatus).toHaveBeenLastCalledWith({ state: 'running', delegate: 'GPU' });
     adapter.dispose();
   });
 
@@ -184,8 +266,9 @@ describe('CameraAdapter', () => {
     });
 
     vi.stubGlobal('isSecureContext', true);
-    vision.create.mockRejectedValueOnce(new Error('load failed'));
+    vision.create.mockRejectedValue(new Error('load failed'));
     await adapter.start();
+    expect(vision.create).toHaveBeenCalledTimes(2);
     expect(onStatus).toHaveBeenLastCalledWith({
       state: 'unavailable',
       reason: expect.stringContaining('model'),

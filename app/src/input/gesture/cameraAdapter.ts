@@ -1,8 +1,17 @@
-import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
-import type { GestureFrame } from './pinchMachine';
+import {
+  FilesetResolver,
+  HandLandmarker,
+  type HandLandmarkerResult,
+} from '@mediapipe/tasks-vision';
+import { pinchRatio, type GestureFrame } from './pinchMachine';
+import { TrackingQuality } from './trackingQuality';
+
+type Delegate = 'GPU' | 'CPU';
 
 export type CameraStatus =
-  { state: 'off' | 'requesting' | 'running' } | { state: 'unavailable'; reason: string };
+  | { state: 'off' | 'requesting' }
+  | { state: 'running'; delegate: Delegate }
+  | { state: 'unavailable'; reason: string };
 
 interface CameraSession {
   stream?: MediaStream;
@@ -18,7 +27,23 @@ interface CameraCallbacks {
 }
 
 const FRAME_INTERVAL_MS = 1000 / 30;
+const MIN_CONFIDENCE = 0.7;
 const ASSET_PATH = `${import.meta.env.BASE_URL}mediapipe`;
+
+export function toGestureFrame(
+  result: Pick<HandLandmarkerResult, 'landmarks' | 'handedness'>,
+  aspectRatio: number,
+  t: number,
+): GestureFrame {
+  const [landmarks] = result.landmarks;
+  const [categories] = result.handedness;
+  // MediaPipe's detector, presence and tracking gates are internal. Handedness is a separate
+  // classification, so require a confident category before passing the landmarks on.
+  const confident = categories?.some(({ score }) => score >= MIN_CONFIDENCE);
+  return landmarks && confident && pinchRatio(landmarks, aspectRatio) !== null
+    ? { landmarks, aspectRatio, t }
+    : { none: true, t };
+}
 
 function stopTracks(stream: MediaStream): void {
   for (const track of stream.getTracks()) track.stop();
@@ -45,6 +70,7 @@ export class CameraAdapter {
   private session: CameraSession | undefined;
   private modelLoading: Promise<void> | undefined;
   private disposed = false;
+  private readonly quality = new TrackingQuality();
 
   constructor(
     private readonly video: HTMLVideoElement,
@@ -108,26 +134,41 @@ export class CameraAdapter {
   private async loadModel(session: CameraSession): Promise<void> {
     try {
       // The browser runner injects a classic script for the Wasm loader.
-      const fileset = await FilesetResolver.forVisionTasks(`${ASSET_PATH}/wasm`);
+      const fileset = await FilesetResolver.forVisionTasks(`${ASSET_PATH}/wasm`, false);
       if (this.session !== session) return;
-      const model = await HandLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: `${ASSET_PATH}/hand_landmarker.task`, delegate: 'CPU' },
-        runningMode: 'VIDEO',
-        numHands: 1,
-      });
+
+      const create = (delegate: Delegate) =>
+        HandLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: `${ASSET_PATH}/hand_landmarker.task`, delegate },
+          runningMode: 'VIDEO',
+          numHands: 1,
+          minHandDetectionConfidence: MIN_CONFIDENCE,
+          minHandPresenceConfidence: MIN_CONFIDENCE,
+          minTrackingConfidence: MIN_CONFIDENCE,
+        });
+      let delegate: Delegate = 'GPU';
+      let model: HandLandmarker;
+      try {
+        model = await create(delegate);
+      } catch {
+        // An SDK rejection provides no model handle. A model that resolves after Stop
+        // still belongs to the canceled session and is closed below.
+        if (this.session !== session) return;
+        delegate = 'CPU';
+        model = await create(delegate);
+      }
       if (this.session !== session) {
         model.close();
         return;
       }
       session.model = model;
+      this.callbacks.onStatus({ state: 'running', delegate });
     } catch {
       this.fail(
         session,
         'The local hand tracking model or WebAssembly could not load. Restart the dev server and try again.',
       );
-      return;
     }
-    this.callbacks.onStatus({ state: 'running' });
   }
 
   // The page owns the animation loop. detectForVideo is synchronous, so detections cannot overlap.
@@ -148,21 +189,30 @@ export class CameraAdapter {
     session.lastVideoTime = videoTime;
     let frame: GestureFrame;
     try {
-      const [landmarks] = session.model.detectForVideo(this.video, t).landmarks;
-      frame = landmarks?.length
-        ? { landmarks, aspectRatio: this.video.videoWidth / this.video.videoHeight, t }
-        : { none: true, t };
+      const result = session.model.detectForVideo(this.video, t);
+      frame = toGestureFrame(result, this.video.videoWidth / this.video.videoHeight, t);
     } catch {
       this.fail(session, 'Hand tracking stopped. Restart the camera to retry.');
       return;
     }
-    this.callbacks.onFrame(frame, performance.now() - t);
+    const inferenceMs = performance.now() - t;
+    this.quality.record(t, 'landmarks' in frame);
+    this.callbacks.onFrame(frame, inferenceMs);
+  }
+
+  trackingQuality(now: number): number | undefined {
+    return this.quality.current(now);
+  }
+
+  get averageTrackingQuality(): number | undefined {
+    return this.quality.average;
   }
 
   stop(): void {
     const session = this.session;
     this.session = undefined;
     if (!session) return;
+    this.quality.resetWindow();
     session.stopWatching?.();
     if (session.stream) stopTracks(session.stream);
     this.video.srcObject = null;
