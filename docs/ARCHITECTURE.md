@@ -296,23 +296,28 @@ interface Attempt {
 
 ## 10. Gesture (`src/input/gesture/`, T5)
 
+The development page at `/spike/gesture.html` owns its camera and marker. T5b-2 was cancelled after the Legion retest. The controller and studio commands described here and in §5 are historical design proposals.
+
 - `CameraAdapter`: start/stop `getUserMedia`, owns the `HandLandmarker` (VIDEO mode, `numHands: 1`), runs `detectForVideo` on the main thread throttled to ≤30 Hz with one detection in flight. Emits `{landmarks, t} | {none, t}`. Stops all tracks on disable/dispose. A worker is only considered if measured FPS suffers.
   - **Confidence (T5b-1):** the detection, presence and tracking confidences are set to 0.7. A result whose handedness score is below 0.7 is emitted as `{none, t}`.
   - **Delegate (T5b-1):** it tries `'GPU'` first and falls back to `'CPU'` if model creation fails. It reports which delegate ran.
   - **Quality (T5b-1):** it reports tracking quality as the share of the last 2 s of frames that contained a hand. Below 60%, the UI advises a plain background and front lighting.
-- `PinchMachine` (pure): states `off | requesting | unavailable | searching | ready | engaged | lost`; input = landmark frames; output = state + relative deltas. Hysteresis thresholds (engage < release), normalised by palm size (wrist → middle MCP), from calibration. Re-baselines on engage; ignores frames older than 150 ms.
-  - **Engage dwell (T5b-1):** the ratio must stay below `engage` for `ENGAGE_DWELL_MS` (100 ms) of consecutive fresh frames before the state becomes `engaged`. A frame at or above `engage` restarts the dwell. Release stays immediate. The dwell exists because the Legion gate run recorded 31 accidental engages from single-frame landmark jitter.
-  - **Palm-size floor (T5b-1):** a hand whose palm size is below `MIN_PALM_SIZE` counts as no hand.
-  - **`cancel()` (T5b-1):** forces `ready` and disarms, so the next engage needs an open hand first. The controller calls it when the store moves `engaged` to `ready` because of conventional input (rule 1).
-- Calibration: two timed poses of 1.5 s each, open hand and then pinch. They are fed to `calibrate()`, and the result builds the `PinchMachine`. Thresholds are kept in memory only.
-- `GestureController` (T5b-2, `gestureController.ts`):
+- `PinchMachine` reports `searching | ready | engaged | lost`, arming and pending pinch flags, and a relative motion delta. The adapter supplies camera status. In T5b-1.1 the thumb and index tips determine the grip, while the mean of the wrist and four knuckle bases (landmarks 0, 5, 9, 13 and 17) controls motion. This keeps the fingers free to open without steering the marker.
+  - **Measurement.** Divide the projected thumb–index distance by the wrist–middle knuckle distance after correcting for image aspect ratio. Missing or nonfinite required coordinates and palm spans under 5% of image width count as hand loss.
+  - **Arming.** Require three or more consecutive fresh frames above the release threshold spanning at least 150 ms. Once armed, passing through the band between thresholds is allowed. Require three or more fresh frames strictly below the engage threshold spanning at least 160 ms to engage. An interruption restarts the pending hold. Seed both filters on the completing frame and emit zero initial movement.
+  - **Release and recovery.** The first frame above release freezes motion and starts open-hand confirmation. Loss, `cancel()` or a gap over 150 ms clears both holds and the movement baseline. Require a fresh open hand after each. Reject duplicate, backward, future and over-150-ms-old samples.
+- **Calibration.** Hold an open hand and then a pinch for 1.5 s each. Skip the first 300 ms of each pose. Require eight or more usable observations per pose spanning at least 500 ms. Use the sorted ratios at rounded indices `(n − 1) × 0.1` and `(n − 1) × 0.9`. Reject a central spread over 0.24 in either pose. Let `p` be the high pinch ratio and `g` the gap to the low open ratio. Require `g ≥ 0.24`.
+  - Engage at `min(0.40, p + g / 5)` and release at `min(0.65, max(p + g / 2, engage + 0.08))`. Both thresholds must fit strictly inside the gap with at least 0.08 between them. These values are candidates for the hardware retest.
+  - A rejected calibration explains why and uses defaults (0.25, 0.40). An interruption preserves the prior pair. Only the thresholds survive calibration, in memory.
+- **Trial scoring.** Measure the peak displacement from engagement using wrapped azimuth and clamped elevation. A clean release after at least 5° of movement can pass. The combined accidental count includes flagged first grabs, extra grabs within a trial and grabs between trials. Record the number of finished trials and any active attempt separately.
+- Proposed `GestureController` (cancelled T5b-2):
   - **Wiring:** it connects the adapter, machine, mapping and store, and it is the only code that dispatches `setGestureStatus`.
   - **Lazy loading:** `@mediapipe/tasks-vision` is loaded with a dynamic `import()` when the user turns gesture on. The camera-free studio never downloads it.
   - **Sampling:** it samples on `video.requestVideoFrameCallback` while gesture is on. This is the one documented exception to "one animation loop". It runs only while the camera delivers frames, and it never renders.
   - **Stopping:** it stops the tracks on disable, unmount and `visibilitychange` to hidden.
   - **Fallback offer:** within 60 s, either 3 tracking losses or 3 short engages (under 300 ms with under 2° of movement) trigger a dismissible suggestion to use the sliders.
-- `OneEuroFilter` (pure): params `minCutoff`, `beta`, `dCutoff`, documented. Applied to the pinch midpoint.
-- Mapping: x (mirrored preview) → azimuth, y → elevation, gain in degrees per normalised unit; dispatched as `nudgeLight` with `source: 'gesture'` at ≤30 Hz.
+- `OneEuroFilter` smooths each palm axis independently. The cutoff rises with speed to reduce lag during deliberate motion.
+- `mapGesture()` maps mirrored horizontal movement to azimuth and upward movement to elevation. The spike applies the `nudgeLight` deltas to its local marker at the adapter’s sampling rate.
 - All transition logic is tested with synthetic landmark sequences.
 
 ## 11. Testing seams

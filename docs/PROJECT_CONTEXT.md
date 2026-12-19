@@ -12,7 +12,7 @@ Product source of truth. Decisions here were agreed by the team on 2026-12-04/05
 
 ## 2. Product
 
-**LumaLab — an adaptive hands-on studio for learning light and materials.** A guided real-time 3D studio in the browser for introductory graphics students and novice digital artists. Learners move a light and change surfaces, see the result immediately, and complete short challenges. An on-device tutor adapts hints and difficulty to them. Optionally, they can move the light with a webcam pinch gesture. It is a learning tool, not a 3D editor.
+**LumaLab — an adaptive hands-on studio for learning light and materials.** A guided real-time 3D studio in the browser for introductory graphics students and novice digital artists. Learners move a light and change surfaces, see the result immediately, and complete short challenges. An on-device tutor adapts hints and difficulty to them. A separate development prototype tests webcam pinch control for moving a light marker. It is a learning tool, not a 3D editor.
 
 Problem hypothesis, to be checked with users rather than assumed: novices struggle to connect lighting and shading parameters to what they see.
 
@@ -51,7 +51,9 @@ G1: one-hand pinch-and-move light control. Off by default. Pinch (thumb–index 
 
 **Gate (Day 2):** on both the T480 and the Legion, 18/20 intentional engage/move/release trials succeed, with no drift after release, no jump on reacquire, and the app still above 30 FPS. Also check: camera denied, no camera, poor lighting, repeated toggling. Record real results only. If the gate fails, G1 is cut (team decision) and the app ships without it.
 
-**Gate outcome (2026-12-06):** the gate failed on reliability. The Legion run passed 20 of 24 trials and recorded 31 accidental engages. FPS, drift and jumps passed. The team decided to ship G1 anyway, as an override rather than a gate pass, and it stays off by default. The team's working explanation is low contrast between the hand and the background, which is untested. Before integration, T5b-1 hardens engagement and reruns the trials. The bar for continuing is at least 18/20 passes and no more than 5 accidental engages with a plain backdrop and front lighting. The work is tracked in issue #14. The evaluation compares gesture with the sliders and reports the outcome either way.
+**Gate history.** The first Legion run passed 20 of 24 trials with 31 accidental engagements. On 2026-12-06 the team approved hardening and a retest before integration. The [controlled Legion rerun](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-7871708457) passed 18/20 with zero drift and jumps, but seven accidental engagements exceeded the limit of five. On 2026-12-19 the team [cancelled studio integration](https://github.com/SkinnyLadd/LumaLab/issues/14#issuecomment-7871713412).
+
+**Current scope.** T5b-1.1 is a reliability fix for the development prototype. The team will use the same criteria for the next retest. Bringing hand control into the studio requires a separate decision.
 
 ### Cut order if late
 

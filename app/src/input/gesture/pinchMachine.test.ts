@@ -1,200 +1,284 @@
 import { describe, expect, it } from 'vitest';
-import { ENGAGE_DWELL_MS, MIN_PALM_SIZE, PinchMachine, pinchRatio } from './pinchMachine';
+import { calibrate, DEFAULT_THRESHOLDS } from './calibration';
+import { CalibrationCapture } from './calibrationCapture';
+import { MIN_PALM_SIZE, PinchMachine, pinchRatio } from './pinchMachine';
+import { TrialRecorder } from './spike/trialRecorder';
 
 function hand(t: number, ratio: number, x = 0.5, y = 0.5, aspectRatio = 1, palmWidth = 0.25) {
   const landmarks = Array.from({ length: 21 }, () => ({ x, y }));
   landmarks[0] = { x, y: y + palmWidth * aspectRatio };
-  landmarks[9] = { x, y };
+  landmarks[5] = { x: x - 0.06, y };
+  landmarks[13] = { x: x + 0.05, y: y + 0.01 };
+  landmarks[17] = { x: x + 0.1, y: y + 0.03 };
   landmarks[4] = { x: x - (ratio * palmWidth) / 2, y };
   landmarks[8] = { x: x + (ratio * palmWidth) / 2, y };
   return { t, landmarks, aspectRatio };
 }
 
+function update(machine: PinchMachine, t: number, ratio: number, x?: number, y?: number) {
+  return machine.update(hand(t, ratio, x, y), t);
+}
+
+function qualifyOpen(machine: PinchMachine, start = 0) {
+  for (const elapsed of [0, 75, 150]) update(machine, start + elapsed, 0.85);
+}
+
+function qualifyGrab(machine: PinchMachine, start = 200) {
+  for (const elapsed of [0, 80, 160]) update(machine, start + elapsed, 0.18);
+}
+
 describe('PinchMachine', () => {
-  it('uses hysteresis on either side of the engage/release band', () => {
+  it('requires three distinct frames and the full duration for each hold', () => {
     const machine = new PinchMachine();
-    const ratios = [0.6, 0.27, 0.23, 0.23, 0.26, 0.39, 0.41, 0.39, 0.26, 0.24, 0.24];
-    const states = ratios.map((ratio, i) => machine.update(hand(i * 100, ratio), i * 100).state);
-    expect(states).toEqual([
-      'ready',
-      'ready',
-      'ready',
-      'engaged',
-      'engaged',
-      'engaged',
-      'ready',
-      'ready',
-      'ready',
-      'ready',
-      'engaged',
-    ]);
+    expect(update(machine, 0, 0.8)).toMatchObject({ state: 'ready', armed: false });
+    expect(update(machine, 150, 0.8).armed).toBe(false);
+    expect(update(machine, 150, 0.8).armed).toBe(false);
+    expect(update(machine, 151, 0.8).armed).toBe(true);
+
+    expect(update(machine, 200, 0.18)).toMatchObject({ state: 'ready', holding: true });
+    expect(update(machine, 300, 0.18).state).toBe('ready');
+    expect(update(machine, 359, 0.18).state).toBe('ready');
+    expect(update(machine, 360, 0.18)).toEqual({
+      state: 'engaged',
+      armed: false,
+      holding: false,
+      delta: null,
+    });
   });
 
-  it('ignores a single-frame dip and restarts a dwell interrupted exactly at engage', () => {
-    const machine = new PinchMachine();
-    machine.update(hand(0, 0.6), 0);
-    expect(machine.update(hand(10, 0.2), 10).state).toBe('ready');
-    expect(machine.update(hand(20, 0.3), 20).state).toBe('ready');
-    machine.update(hand(60, 0.2), 60);
-    machine.update(hand(110, 0.25), 110);
-    machine.update(hand(120, 0.2), 120);
-    expect(machine.update(hand(180, 0.2), 180).state).toBe('ready');
-    expect(machine.update(hand(220, 0.2), 220).state).toBe('engaged');
-  });
+  it('interrupts either pending hold at its threshold and preserves hysteresis once armed', () => {
+    const machine = new PinchMachine({ engage: 0.25, release: 0.5 });
+    update(machine, 0, 0.8);
+    update(machine, 75, 0.8);
+    expect(update(machine, 150, 0.5).armed).toBe(false);
+    expect(update(machine, 225, 0.8).armed).toBe(false);
+    expect(update(machine, 300, 0.8).armed).toBe(false);
+    expect(update(machine, 375, 0.8).armed).toBe(true);
 
-  it('dwells on frame timestamps without deltas and seeds from the completing frame', () => {
-    const machine = new PinchMachine();
-    machine.update(hand(0, 0.6), 0);
-    expect(machine.update(hand(10, 0.2, 0.3), 10)).toEqual({ state: 'ready', delta: null });
-    const almost = 10 + ENGAGE_DWELL_MS - 1;
-    expect(machine.update(hand(almost, 0.2, 0.4), almost + 20)).toEqual({
+    expect(update(machine, 410, 0.4)).toMatchObject({ armed: true, holding: false });
+    update(machine, 450, 0.18);
+    expect(update(machine, 550, 0.25)).toMatchObject({ armed: true, holding: false });
+    update(machine, 570, 0.18);
+    update(machine, 650, 0.18);
+    expect(update(machine, 730, 0.18).state).toBe('engaged');
+    expect(update(machine, 740, 0.5).state).toBe('engaged');
+    expect(update(machine, 750, 0.8, 0.7)).toMatchObject({
       state: 'ready',
+      armed: false,
       delta: null,
     });
-    const done = 10 + ENGAGE_DWELL_MS;
-    expect(machine.update(hand(done, 0.2, 0.8), done + 20)).toEqual({
-      state: 'engaged',
-      delta: null,
-    });
-    expect(machine.update(hand(done + 30, 0.2, 0.8), done + 30).delta).toEqual({ x: 0, y: 0 });
   });
 
-  it('corrects aspect ratio for the projected palm size and emits only relative movement', () => {
+  it('ignores isolated pinches and rejects two low frames spaced 120 ms apart', () => {
     const machine = new PinchMachine();
-    machine.update(hand(0, 0.6, 0.5, 0.5, 16 / 9), 0);
-    expect(machine.update(hand(30, 0.3, 0.6, 0.5, 16 / 9), 30)).toEqual({
+    qualifyOpen(machine);
+    expect(update(machine, 200, 0.18).holding).toBe(true);
+    expect(update(machine, 240, 0.3)).toMatchObject({ state: 'ready', holding: false });
+    expect(update(machine, 280, 0.18)).toMatchObject({ state: 'ready', holding: true });
+    expect(update(machine, 400, 0.18)).toMatchObject({
       state: 'ready',
+      holding: true,
       delta: null,
     });
-    machine.update(hand(60, 0.2, 0.65, 0.5, 16 / 9), 60);
-    expect(machine.update(hand(160, 0.2, 0.65, 0.5, 16 / 9), 160)).toEqual({
+    expect(update(machine, 420, 0.85)).toMatchObject({ state: 'ready', holding: false });
+  });
+
+  it('cannot rearm from one open outlier during a pinch', () => {
+    const machine = new PinchMachine();
+    qualifyOpen(machine);
+    qualifyGrab(machine);
+    expect(update(machine, 400, 0.85)).toMatchObject({ state: 'ready', armed: false, delta: null });
+    for (const t of [440, 560, 600, 640]) {
+      expect(update(machine, t, 0.18, 0.8)).toMatchObject({
+        state: 'ready',
+        armed: false,
+        delta: null,
+      });
+    }
+    qualifyOpen(machine, 680);
+    qualifyGrab(machine, 870);
+    expect(update(machine, 1060, 0.18).delta).toEqual({ x: 0, y: 0 });
+  });
+
+  it('uses capture timestamps and ignores invalid frames without advancing the dwell', () => {
+    const machine = new PinchMachine();
+    qualifyOpen(machine);
+    update(machine, 200, 0.18, 0.3);
+    expect(machine.update(hand(200, 0.85), 220).holding).toBe(true);
+    expect(machine.update(hand(199, 0.85), 240).holding).toBe(true);
+    expect(machine.update(hand(250, 0.85), 249).holding).toBe(true);
+    expect(machine.update(hand(260, 0.85), NaN).holding).toBe(true);
+    expect(machine.update(hand(300, 0.18, 0.4), 340).state).toBe('ready');
+    expect(machine.update(hand(359, 0.18, 0.5), 390).state).toBe('ready');
+    expect(machine.update(hand(360, 0.18, 0.7, 0.6), 390)).toMatchObject({
       state: 'engaged',
       delta: null,
     });
-    const delta = machine.update(hand(190, 0.2, 0.55, 0.5, 16 / 9), 190).delta;
-    expect(delta?.x).toBeLessThan(0);
-    expect(delta?.x).toBeGreaterThan(-0.1);
-    expect(delta?.y).toBe(0);
+    expect(update(machine, 390, 0.18, 0.7, 0.6).delta).toEqual({ x: 0, y: 0 });
+    expect(machine.update(hand(395, 0.18), 546)).toMatchObject({ state: 'lost', delta: null });
   });
 
-  it('holds through release and re-baselines both axes on every engage', () => {
-    const machine = new PinchMachine();
-    machine.update(hand(0, 0.6), 0);
-    machine.update(hand(30, 0.2), 30);
-    machine.update(hand(130, 0.2), 130);
-    expect(machine.update(hand(160, 0.2, 0.6, 0.6), 160).delta?.y).toBeGreaterThan(0);
-    expect(machine.update(hand(190, 0.6, 0.9, 0.9), 190)).toEqual({ state: 'ready', delta: null });
-    expect(machine.update(hand(220, 0.6, 0.1, 0.1), 220)).toEqual({ state: 'ready', delta: null });
-    machine.update(hand(250, 0.2, 0.15, 0.15), 250);
-    expect(machine.update(hand(350, 0.2, 0.15, 0.15), 350)).toEqual({
-      state: 'engaged',
-      delta: null,
-    });
-    expect(machine.update(hand(380, 0.2, 0.15, 0.15), 380)).toEqual({
-      state: 'engaged',
-      delta: { x: 0, y: 0 },
-    });
-  });
-
-  it('ignores stale, duplicate, out-of-order and future frames without changing state', () => {
-    const machine = new PinchMachine();
-    machine.update(hand(50, 0.6), 50);
-    const ready = { state: 'ready', delta: null };
-    expect(machine.update(hand(70, 0.2), 221)).toEqual(ready);
-    expect(machine.update(hand(50, 0.2), 60)).toEqual(ready);
-    expect(machine.update(hand(49, 0.2), 60)).toEqual(ready);
-    expect(machine.update(hand(90, 0.2), 89)).toEqual(ready);
-    expect(machine.update(hand(70, 0.2), 220)).toEqual(ready);
-    expect(machine.update(hand(170, 0.2), 220).state).toBe('engaged');
-    expect(machine.update({ none: true, t: 80 }, 231)).toEqual({ state: 'engaged', delta: null });
-  });
-
-  it('freezes on loss and waits for an open hand before allowing a fresh pinch', () => {
-    const machine = new PinchMachine();
-    expect(machine.update({ none: true, t: 0 }, 0).state).toBe('searching');
-    expect(machine.update(hand(30, 0.2), 30).state).toBe('ready');
-    machine.update(hand(60, 0.6), 60);
-    machine.update(hand(90, 0.2), 90);
-    machine.update(hand(190, 0.2), 190);
-    expect(machine.update({ none: true, t: 220 }, 220)).toEqual({ state: 'lost', delta: null });
-    expect(machine.update(hand(250, 0.2, 0.9), 250)).toEqual({ state: 'ready', delta: null });
-    expect(machine.update(hand(280, 0.2, 0.8), 280)).toEqual({ state: 'ready', delta: null });
-    machine.update(hand(310, 0.3), 310);
-    expect(machine.update(hand(340, 0.2), 340).state).toBe('ready');
-    machine.update(hand(370, 0.6), 370);
-    machine.update(hand(400, 0.2, 0.3), 400);
-    expect(machine.update(hand(500, 0.2, 0.3), 500)).toEqual({ state: 'engaged', delta: null });
-  });
-
-  it('expires a stalled feed and treats a degenerate palm as lost tracking', () => {
-    const machine = new PinchMachine();
-    machine.update(hand(0, 0.6), 0);
-    machine.update(hand(30, 0.2), 30);
-    machine.update(hand(130, 0.2), 130);
-    expect(machine.expire(280).state).toBe('engaged');
-    expect(machine.expire(281)).toEqual({ state: 'lost', delta: null });
-    expect(machine.update(hand(300, 0.2), 300).state).toBe('ready');
-    expect(
-      machine.update(
-        { landmarks: Array.from({ length: 21 }, () => ({ x: 0, y: 0 })), aspectRatio: 1, t: 330 },
-        330,
-      ),
-    ).toEqual({ state: 'lost', delta: null });
-  });
-
-  it('disarms across a frame gap even without an intervening expiry poll', () => {
-    const machine = new PinchMachine({ engage: 0.2, release: 0.5 });
-    machine.update(hand(0, 0.6), 0);
-    expect(machine.update(hand(30, 0.25), 30).state).toBe('ready');
-    machine.update(hand(60, 0.1), 60);
-    expect(machine.update(hand(160, 0.1), 160).state).toBe('engaged');
-    expect(machine.update(hand(311, 0.1, 0.8), 311)).toEqual({ state: 'ready', delta: null });
-  });
-
-  it.each([true, false])(
-    'discards a pending dwell after tracking loss (explicit: %s)',
-    (explicit) => {
+  it('requires a new hold after an invalid point, explicit loss, a stalled feed or cancellation', () => {
+    for (const reason of ['invalid', 'missing', 'lost', 'stalled', 'gap', 'cancel']) {
       const machine = new PinchMachine();
-      machine.update(hand(0, 0.6), 0);
-      machine.update(hand(30, 0.2), 30);
-      if (explicit) machine.update({ none: true, t: 60 }, 60);
-      expect(machine.update(hand(181, 0.2), 181).state).toBe('ready');
-      machine.update(hand(211, 0.6), 211);
-      expect(machine.update(hand(241, 0.2), 241).state).toBe('ready');
-      expect(machine.update(hand(341, 0.2), 341).state).toBe('engaged');
-    },
-  );
+      expect(machine.update({ none: true, t: 0 }, 0).state).toBe('searching');
+      qualifyOpen(machine, 10);
+      qualifyGrab(machine, 210);
+      const broken = hand(400, 0.18);
+      if (reason === 'invalid') {
+        broken.landmarks[13] = { x: NaN, y: 0.5 };
+        expect(machine.update(broken, 400).state).toBe('lost');
+      }
+      if (reason === 'missing') {
+        broken.landmarks.length = 17;
+        expect(machine.update(broken, 400).state).toBe('lost');
+      }
+      if (reason === 'lost') expect(machine.update({ none: true, t: 400 }, 400).state).toBe('lost');
+      if (reason === 'stalled') {
+        expect(machine.expire(520).state).toBe('engaged');
+        expect(machine.expire(521).state).toBe('lost');
+      }
+      if (reason === 'cancel') machine.cancel();
 
-  it.each([true, false])('requires release after cancel (already engaged: %s)', (engaged) => {
-    const machine = new PinchMachine();
-    machine.update(hand(0, 0.6), 0);
-    machine.update(hand(30, 0.2), 30);
-    if (engaged) machine.update(hand(130, 0.2), 130);
-    machine.cancel();
-    expect(machine.update(hand(140, 0.2, 0.8), 140)).toEqual({ state: 'ready', delta: null });
-    expect(machine.update(hand(240, 0.2), 240).state).toBe('ready');
-    machine.update(hand(270, 0.6), 270);
-    expect(machine.update(hand(300, 0.2), 300).state).toBe('ready');
-    expect(machine.update(hand(400, 0.2), 400)).toEqual({ state: 'engaged', delta: null });
+      for (const t of reason === 'gap' || reason === 'stalled'
+        ? [530, 620, 700]
+        : [420, 510, 600]) {
+        expect(update(machine, t, 0.18, 0.8)).toMatchObject({
+          state: 'ready',
+          armed: false,
+          delta: null,
+        });
+      }
+      qualifyOpen(machine, 740);
+      qualifyGrab(machine, 930);
+      expect(update(machine, 1120, 0.18).delta).toEqual({ x: 0, y: 0 });
+    }
   });
 
-  it('keeps searching and lost states when canceled', () => {
+  it('discards partial open and engage evidence on cancellation or loss', () => {
     const machine = new PinchMachine();
+    update(machine, 0, 0.8);
+    update(machine, 75, 0.8);
     machine.cancel();
-    expect(machine.expire(0).state).toBe('searching');
-    machine.update(hand(30, 0.6), 30);
-    machine.update({ none: true, t: 60 }, 60);
-    machine.cancel();
-    expect(machine.expire(60).state).toBe('lost');
+    expect(update(machine, 150, 0.8).armed).toBe(false);
+    expect(update(machine, 225, 0.8).armed).toBe(false);
+    expect(update(machine, 300, 0.8).armed).toBe(true);
+    update(machine, 340, 0.18);
+    update(machine, 420, 0.18);
+    machine.update({ none: true, t: 450 }, 450);
+    expect(update(machine, 510, 0.18)).toMatchObject({ armed: false, holding: false });
   });
 
-  it('treats a palm below the width-normalised floor as no hand', () => {
-    const machine = new PinchMachine();
+  it('uses width units for the ratio and palm floor', () => {
     const near = hand(0, 0.6, 0.5, 0.5, 16 / 9, MIN_PALM_SIZE + 0.001);
     const far = hand(30, 0.2, 0.5, 0.5, 16 / 9, MIN_PALM_SIZE - 0.001);
     expect(pinchRatio(near.landmarks, near.aspectRatio)).toBeCloseTo(0.6);
     expect(pinchRatio(far.landmarks, far.aspectRatio)).toBeNull();
-    expect(machine.update(near, 0).state).toBe('ready');
-    expect(machine.update(far, 30)).toEqual({ state: 'lost', delta: null });
+    expect(pinchRatio(near.landmarks, Infinity)).toBeNull();
+  });
+});
+
+describe('pinch-to-marker trials', () => {
+  it.each(['historical', 'default', 'calibrated'] as const)(
+    'keeps the marker fixed during asymmetric and symmetric releases with %s thresholds',
+    (source) => {
+      const capture = new CalibrationCapture(0);
+      for (let t = 0; t < 3000; t += 40) capture.record(hand(t, t < 1500 ? 0.85 : 0.18), t);
+      const result = calibrate(capture.samples);
+      expect(result.reason).toBeNull();
+      const thresholds = {
+        historical: { engage: 0.478, release: 0.774 },
+        default: DEFAULT_THRESHOLDS,
+        calibrated: result.thresholds,
+      }[source];
+
+      for (const asymmetric of [true, false]) {
+        const machine = new PinchMachine(thresholds);
+        const recorder = new TrialRecorder();
+        const initialLight = recorder.light;
+        const feed = (t: number, ratio: number, x = 0.5) => {
+          const frame = hand(t, ratio, x, 0.5, 1, 0.2);
+          if (asymmetric) {
+            frame.landmarks[4] = { x: x - 0.018, y: 0.5 };
+            frame.landmarks[8] = { x: x - 0.018 + ratio * 0.2, y: 0.5 };
+          }
+          recorder.observe(machine.update(frame, t));
+        };
+        for (let t = 0; t <= 160; t += 40) feed(t, 0.85);
+        expect(recorder.start()).toBe(true);
+        for (let t = 200; t <= 400; t += 40) feed(t, 0.18);
+        expect(machine.expire(400).state).toBe('engaged');
+        for (let t = 440; t <= 560; t += 40) {
+          feed(t, 0.18 + (0.67 * (t - 400)) / 160);
+          expect(recorder.light).toEqual(initialLight);
+        }
+        for (let t = 600; t <= 1560; t += 40) feed(t, 0.85, 0.3 + (t - 600) / 1600);
+        expect(recorder.light).toEqual(initialLight);
+        expect(recorder.finish()).toBe(false);
+        expect(recorder.counts).toMatchObject({
+          accidental: 0,
+          drift: 0,
+          jumps: 0,
+          cycles: 0,
+          lastFinishedPeak: 0,
+        });
+      }
+    },
+  );
+
+  it.each([
+    { hz: 15, dx: -0.1, dy: -0.1 },
+    { hz: 30, dx: 0.1, dy: 0.1 },
+  ])('moves with deliberate translation at $hz Hz and releases cleanly', ({ hz, dx, dy }) => {
+    const machine = new PinchMachine();
+    const recorder = new TrialRecorder();
+    const interval = 1000 / hz;
+    let t = 0;
+    const feed = (ratio: number, x = 0.5, y = 0.5) => {
+      const output = update(machine, t, ratio, x, y);
+      recorder.observe(output);
+      t += interval;
+      return output;
+    };
+
+    const framesBeforeArmed = Math.ceil(150 / interval);
+    for (let i = 0; i < framesBeforeArmed; i += 1) expect(feed(0.85).armed).toBe(false);
+    expect(feed(0.85).armed).toBe(true);
+    expect(recorder.start()).toBe(true);
+
+    const framesBeforeGrab = Math.ceil(160 / interval);
+    for (let i = 0; i < framesBeforeGrab; i += 1) {
+      expect(feed(0.18, 0.3 + i * 0.01)).toMatchObject({ state: 'ready', delta: null });
+    }
+    expect(feed(0.18)).toMatchObject({ state: 'engaged', delta: null });
+    expect(recorder.light).toEqual({ azimuth: 45, elevation: 45 });
+
+    for (let i = 1; i <= 4; i += 1) feed(0.18, 0.5 + (dx * i) / 4, 0.5 + (dy * i) / 4);
+    const moved = recorder.light;
+    expect(Math.sign(moved.azimuth - 45)).toBe(-Math.sign(dx));
+    expect(Math.sign(moved.elevation - 45)).toBe(-Math.sign(dy));
+    expect(feed(0.85, 0.8, 0.8)).toMatchObject({ state: 'ready', delta: null });
+    expect(recorder.light).toEqual(moved);
+    expect(recorder.finish()).toBe(true);
+    expect(recorder.counts).toMatchObject({ cycles: 1, jumps: 0, drift: 0, passed: 1 });
+  });
+
+  it('attenuates stationary jitter and preserves a slow one-to-two degree correction', () => {
+    const machine = new PinchMachine();
+    const recorder = new TrialRecorder();
+    for (let t = 0; t <= 160; t += 40) recorder.observe(update(machine, t, 0.85));
+    recorder.start();
+    for (let t = 200; t <= 360; t += 40) recorder.observe(update(machine, t, 0.18));
+    for (let i = 1; i <= 16; i += 1) {
+      recorder.observe(update(machine, 360 + i * 40, 0.18, 0.5 + (-1) ** i * 0.001));
+    }
+    expect(recorder.counts.activePeak).toBeLessThan(0.1);
+    for (let i = 1; i <= 30; i += 1) {
+      recorder.observe(update(machine, 1000 + i * 40, 0.18, 0.5 - Math.min(i, 10) * 0.001));
+    }
+    recorder.observe(update(machine, 2240, 0.85));
+    expect(recorder.finish()).toBe(false);
+    expect(recorder.counts.lastFinishedPeak).toBeGreaterThan(1);
+    expect(recorder.counts.lastFinishedPeak).toBeLessThan(2);
   });
 });

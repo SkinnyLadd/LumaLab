@@ -1,8 +1,7 @@
 import { calibrate, DEFAULT_THRESHOLDS } from '../calibration';
 import { CalibrationCapture } from '../calibrationCapture';
 import { CameraAdapter, type CameraStatus } from '../cameraAdapter';
-import { mapGesture } from '../mapping';
-import { PinchMachine, type PinchOutput, type PinchState } from '../pinchMachine';
+import { PinchMachine, type PinchOutput } from '../pinchMachine';
 import { LOW_TRACKING_QUALITY } from '../trackingQuality';
 import { TrialRecorder } from './trialRecorder';
 
@@ -28,6 +27,7 @@ const calibrationCountdown = byId('calibration-countdown');
 const directionText = byId('direction');
 const performanceText = byId('performance');
 const countsText = byId('counts');
+const peakText = byId('peak');
 const trialStatus = byId('trial-status');
 const copyStatus = byId('copy-status');
 const conditionInput = byId<HTMLInputElement>('condition');
@@ -41,9 +41,7 @@ let machine = new PinchMachine(thresholds);
 let capture: CalibrationCapture | undefined;
 let cameraStatus: CameraStatus = { state: 'off' };
 let lastDelegate: Extract<CameraStatus, { state: 'running' }>['delegate'] | undefined;
-let pinchState: PinchState = 'searching';
-let light = { azimuth: 45, elevation: 45 };
-let engageLight = light;
+let pinch = machine.expire(0);
 let raf: number | undefined;
 let windowStart = 0;
 let ticks = 0;
@@ -52,14 +50,16 @@ let totalMs = 0;
 let currentFps: number | undefined;
 const inferenceMs: number[] = [];
 
-const stateLabels: Record<PinchState, string> = {
-  searching: 'Looking for a hand',
-  ready: 'Ready. Open your hand before pinching.',
-  engaged: 'Engaged',
-  lost: 'Tracking lost. Open your hand before pinching again.',
-};
+function pinchLabel({ state, armed, holding }: PinchOutput): string {
+  if (state === 'searching') return 'Looking for a hand';
+  if (state === 'lost') return 'Tracking lost. Open your hand when it returns.';
+  if (state === 'engaged') return 'Engaged';
+  if (holding) return 'Hold the pinch';
+  return armed ? 'Ready to pinch' : 'Open and hold your hand';
+}
 
 function drawPlot(): void {
+  const light = trials.light;
   directionText.textContent = `Azimuth ${light.azimuth.toFixed(1)}° · Elevation ${light.elevation.toFixed(1)}°`;
   if (!ctx) return;
   const left = 44;
@@ -96,41 +96,48 @@ function drawPlot(): void {
 }
 
 function showTrials(): void {
-  const { passed, trials: finished, cycles, drift, jumps, accidental } = trials.counts;
-  countsText.textContent = `${passed}/${finished} completed trials passed · ${cycles} cycles · ${drift} drift events · ${jumps} jumps · ${accidental} accidental engages`;
+  const {
+    passed,
+    trials: finished,
+    cycles,
+    drift,
+    jumps,
+    accidental,
+    flaggedFirst,
+    extraInTrial,
+    betweenTrials,
+    activePeak,
+    lastFinishedPeak,
+  } = trials.counts;
+  countsText.textContent = `${passed}/${finished} completed trials passed · ${cycles} cycles · ${drift} drift events · ${jumps} jumps · ${accidental} accidental engages (${flaggedFirst} flagged first, ${extraInTrial} extra in trials, ${betweenTrials} between trials)`;
+  const peak = activePeak === undefined ? lastFinishedPeak : activePeak;
+  peakText.textContent =
+    peak === undefined
+      ? ''
+      : `${trials.active ? 'Active trial' : 'Last finished trial'} peak movement: ${peak.toFixed(2)}°`;
   trialButton.textContent = trials.active ? 'Finish trial' : 'Start trial';
   trialButton.disabled =
-    !trials.active && (cameraStatus.state !== 'running' || pinchState !== 'ready' || !!capture);
+    !trials.active && (cameraStatus.state !== 'running' || !!capture || !trials.canStart);
   accidentalButton.disabled = !trials.canFlagAccidental;
   calibrateButton.disabled = cameraStatus.state !== 'running' || !!capture || trials.active;
 }
 
 function apply(output: PinchOutput): void {
-  const stateChanged = pinchState !== output.state;
-  if (stateChanged && output.state === 'engaged') engageLight = light;
-  let commandMoved = false;
-  let markerMoved = false;
-  if (output.delta) {
-    const { dAzimuthDeg, dElevationDeg } = mapGesture(output.delta);
-    commandMoved = dAzimuthDeg !== 0 || dElevationDeg !== 0;
-    if (commandMoved) {
-      const azimuth = (((light.azimuth + dAzimuthDeg) % 360) + 360) % 360;
-      const elevation = Math.min(80, Math.max(10, light.elevation + dElevationDeg));
-      markerMoved = light.azimuth !== azimuth || light.elevation !== elevation;
-      light = { azimuth, elevation };
-      if (markerMoved) drawPlot();
-    }
+  const stateChanged =
+    pinch.state !== output.state ||
+    pinch.armed !== output.armed ||
+    pinch.holding !== output.holding;
+  const previousLight = trials.light;
+  const { activePeak: previousPeak, drift: previousDrift } = trials.counts;
+  trials.observe(output);
+  const { activePeak, drift } = trials.counts;
+  pinch = output;
+
+  if (previousLight !== trials.light) drawPlot();
+  if (stateChanged) stateText.textContent = pinchLabel(pinch);
+  if (stateChanged || previousPeak !== activePeak || previousDrift !== drift) {
+    showTrials();
   }
-  const azimuthFromEngage = ((light.azimuth - engageLight.azimuth + 540) % 360) - 180;
-  trials.observe(
-    output.state,
-    commandMoved,
-    Math.hypot(azimuthFromEngage, light.elevation - engageLight.elevation),
-    markerMoved,
-  );
-  pinchState = output.state;
-  if (stateChanged) stateText.textContent = stateLabels[pinchState];
-  if (stateChanged || (commandMoved && pinchState !== 'engaged')) showTrials();
 }
 
 function performanceSummary(fps: number | undefined): string {
@@ -140,7 +147,7 @@ function performanceSummary(fps: number | undefined): string {
   const median = lower === undefined || upper === undefined ? undefined : (lower + upper) / 2;
   const p95 = sorted[Math.ceil(0.95 * sorted.length) - 1];
   const format = (value: number | undefined) => value?.toFixed(1) ?? '—';
-  return `Page loop ${format(fps)} FPS · Inference median ${format(median)} ms · 95th percentile ${format(p95)} ms`;
+  return `Page FPS ${format(fps)} · Inference median ${format(median)} ms · 95th percentile ${format(p95)} ms`;
 }
 
 function percent(value: number | undefined): string {
@@ -171,18 +178,16 @@ function updateCalibration(now: number): void {
     return;
   }
 
-  // calibrate() returns the shared defaults when samples are missing or the pose medians
-  // cannot support a hysteresis band. A new machine always waits for an open hand.
-  thresholds = calibrate(capture.samples);
+  const result = calibrate(capture.samples);
+  thresholds = result.thresholds;
   machine = new PinchMachine(thresholds);
   capture = undefined;
   thresholdsText.textContent = thresholdSummary();
   calibrationCountdown.textContent = '';
-  calibrationInstruction.textContent =
-    thresholds === DEFAULT_THRESHOLDS
-      ? 'Calibration needs clear samples of both poses. Using default thresholds.'
-      : 'Calibration complete. Using calibrated thresholds.';
-  stateText.textContent = stateLabels[pinchState];
+  calibrationInstruction.textContent = result.reason
+    ? `${result.reason} Using default thresholds. Select Calibrate to retry.`
+    : 'Calibration complete. Using calibrated thresholds.';
+  stateText.textContent = pinchLabel(pinch);
   showTrials();
 }
 
@@ -200,7 +205,7 @@ function tick(): void {
   }
   if (!capture) {
     const expired = machine.expire(now);
-    if (expired.state !== pinchState) apply(expired);
+    if (expired.state !== pinch.state) apply(expired);
   }
   camera.sample();
   const afterSample = performance.now();
@@ -218,7 +223,7 @@ function onStatus(status: CameraStatus): void {
     delegateText.textContent = `Delegate: ${lastDelegate}`;
     windowStart = performance.now();
     ticks = 0;
-    stateText.textContent = stateLabels[pinchState];
+    stateText.textContent = pinchLabel(pinch);
     raf = requestAnimationFrame(tick);
   } else {
     if (raf !== undefined) cancelAnimationFrame(raf);
@@ -230,8 +235,7 @@ function onStatus(status: CameraStatus): void {
     }
     showQuality(performance.now());
     machine = new PinchMachine(thresholds);
-    pinchState = 'searching';
-    trials.observe(pinchState);
+    apply(machine.expire(0));
     stateText.textContent =
       status.state === 'unavailable'
         ? status.reason
@@ -248,7 +252,13 @@ const camera = new CameraAdapter(video, {
     inferenceMs.push(duration);
     const now = performance.now();
     if (capture) capture.record(frame, now);
-    else apply(machine.update(frame, now));
+    else {
+      // Forward any loss across a frame gap before applying the new observation. The
+      // recorder can then distinguish a lost pinch from an intentional release.
+      const expired = machine.expire(frame.t);
+      if (expired.state !== pinch.state) apply(expired);
+      apply(machine.update(frame, now));
+    }
   },
 });
 
@@ -261,7 +271,8 @@ calibrateButton.addEventListener('click', () => {
   const now = performance.now();
   capture = new CalibrationCapture(now);
   // Calibration pinches must not move the marker or count as accidental engages.
-  apply({ state: 'searching', delta: null });
+  machine = new PinchMachine(thresholds);
+  apply(machine.expire(0));
   stateText.textContent = 'Calibrating';
   updateCalibration(now);
   showTrials();
@@ -269,25 +280,42 @@ calibrateButton.addEventListener('click', () => {
 trialButton.addEventListener('click', () => {
   if (trials.active) {
     trialStatus.textContent = trials.finish() ? 'Trial passed.' : 'Trial failed.';
-  } else if (trials.start()) {
+  } else if (cameraStatus.state === 'running' && !capture && trials.start()) {
     trialStatus.textContent = 'Trial active. Pinch, move, release and check for drift.';
   }
   showTrials();
 });
 accidentalButton.addEventListener('click', () => {
   trials.flagAccidental();
-  trialStatus.textContent = 'Unintended engage flagged in this trial.';
+  trialStatus.textContent = 'First grab flagged as unintended.';
   showTrials();
 });
 copyButton.addEventListener('click', async () => {
-  const { passed, trials: finished, cycles, drift, jumps, accidental } = trials.counts;
+  const {
+    passed,
+    trials: finished,
+    cycles,
+    drift,
+    jumps,
+    accidental,
+    flaggedFirst,
+    extraInTrial,
+    betweenTrials,
+    activePeak,
+    lastFinishedPeak,
+  } = trials.counts;
   const averageFps = totalMs ? (1000 * totalTicks) / totalMs : undefined;
   resultBox.value = [
-    'T5b-1 gesture gate',
+    'T5b-1.1 gesture gate',
     `Condition: ${conditionInput.value.trim()}`,
-    `Trials passed: ${passed}/20 (${finished} finished${trials.active ? ', one active' : ''})`,
+    `Trials passed: ${passed}/${finished} finished (${finished - passed} failed)`,
+    `Run status: ${!trials.active && finished === 20 ? 'Complete (20 finished)' : 'Incomplete (requires exactly 20 finished trials and no active trial)'}`,
+    `Active trial: ${trials.active ? 'yes' : 'no'}`,
+    `Last finished trial peak movement: ${lastFinishedPeak?.toFixed(2) ?? '—'}°`,
+    ...(activePeak === undefined ? [] : [`Active trial peak movement: ${activePeak.toFixed(2)}°`]),
     `Engage–move–release cycles: ${cycles}`,
     `Drift events: ${drift} | Jumps: ${jumps} | Accidental engages: ${accidental}`,
+    `Accidental engages by onset: ${flaggedFirst} flagged first | ${extraInTrial} extra in trials | ${betweenTrials} between trials`,
     `${performanceSummary(averageFps)} (${inferenceMs.length} inferences)`,
     thresholdSummary(),
     `Delegate: ${lastDelegate ?? '—'}`,
