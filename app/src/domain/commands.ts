@@ -1,5 +1,13 @@
 import type { Mastery } from '../tutor/types';
-import type { ChallengeId, Finish, LightType, Mode, ObjectId, ShadingModel } from './state';
+import type {
+  ChallengeId,
+  Finish,
+  GestureStatus,
+  LightType,
+  Mode,
+  ObjectId,
+  ShadingModel,
+} from './state';
 
 export type InputSource = 'ui' | 'keyboard' | 'gesture' | 'sweep';
 
@@ -9,6 +17,7 @@ export type Command =
   | { type: 'nudgeLight'; dAzimuthDeg: number; dElevationDeg: number; source: InputSource }
   | { type: 'setIntensity'; intensity: number; source: InputSource }
   | { type: 'setLightType'; lightType: LightType }
+  | { type: 'setGestureStatus'; status: GestureStatus }
   | { type: 'setShading'; id: ObjectId; shading: ShadingModel }
   | { type: 'setFinish'; id: ObjectId; finish: Finish }
   | { type: 'setMode'; mode: Mode; challengeId?: ChallengeId }

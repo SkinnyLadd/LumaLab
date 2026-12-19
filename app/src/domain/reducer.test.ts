@@ -271,6 +271,35 @@ describe('light arbitration and sweep', () => {
     expect(paused.sweep).toEqual({ ...playing.sweep, playing: false, startedAt: null });
   });
 
+  it('publishes gesture states without touching tutor activity and stops the sweep only on engagement', () => {
+    let state = reduce(matchLight, { type: 'playSweep' }, NOW);
+    const tutor = state.tutor;
+    for (const status of [
+      'requesting',
+      'unavailable',
+      'searching',
+      'ready',
+      'lost',
+      'off',
+      'engaged',
+    ] as const) {
+      state = reduce(state, { type: 'setGestureStatus', status }, NOW + 10);
+      expect(state.gesture).toBe(status);
+      expect(state.tutor).toBe(tutor);
+      expect(state.sweep.playing).toBe(status !== 'engaged');
+      expect(reduce(state, { type: 'setGestureStatus', status }, NOW + 20)).toBe(state);
+    }
+    const direction = {
+      type: 'nudgeLight',
+      source: 'gesture',
+      dAzimuthDeg: 1,
+      dElevationDeg: 1,
+    } as const;
+    const preview = reduce(state, { type: 'setReferencePreview', on: true }, NOW + 30);
+    expect(reduce(preview, direction, NOW + 40)).toBe(preview);
+    expect(reduce(state, { ...direction, dAzimuthDeg: 0, dElevationDeg: 0 }, NOW + 40)).toBe(state);
+  });
+
   it.each([
     { type: 'pauseSweep', azimuthDeg: 90 },
     { type: 'setIntensity', intensity: 1.25, source: 'ui' },

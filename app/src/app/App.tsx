@@ -4,6 +4,7 @@ import { INITIAL_STUDIO_STATE } from '../domain/defaults';
 import { reduce } from '../domain/reducer';
 import { StudioRenderer } from '../graphics/StudioRenderer';
 import type { RendererError } from '../graphics/StudioRenderer';
+import { GestureController } from '../input/gesture/gestureController';
 import { bindKeyboardShortcuts } from '../input/keyboardShortcuts';
 import { createStore } from '../store/createStore';
 import { StudioStoreContext } from '../store/useStudio';
@@ -27,6 +28,8 @@ export function App() {
   const [store] = useState(() =>
     createStore(INITIAL_STUDIO_STATE, reduce, () => performance.now()),
   );
+  const [gesture] = useState(() => new GestureController(store));
+  const [controlsStore] = useState(() => ({ ...store, dispatch: gesture.dispatch }));
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mode = useSyncExternalStore(store.subscribe, () => store.getState().mode);
   const [fps, setFps] = useState<number | null>(null);
@@ -78,7 +81,7 @@ export function App() {
     };
   }, [store]);
 
-  useEffect(() => bindKeyboardShortcuts(store), [store]);
+  useEffect(() => bindKeyboardShortcuts(controlsStore), [controlsStore]);
 
   const error = typeof rendererState === 'object' ? rendererState : null;
   return (
@@ -86,13 +89,13 @@ export function App() {
       <div className="studio">
         <header className="studio-header">
           <h1>LumaLab.</h1>
-          <ModeSwitch dispatch={store.dispatch} />
+          <ModeSwitch dispatch={gesture.dispatch} />
           <div className="header-actions">
             <ProgressDisclosure
               dispatch={store.dispatch}
               onForget={() => forgetTutorProfile(store, getProfileStorage)}
             />
-            <Onboarding />
+            <Onboarding onOpenChange={gesture.setGuideOpen} />
           </div>
         </header>
         <main className="studio-layout">
@@ -131,9 +134,9 @@ export function App() {
                 </button>
               </div>
             </div>
-            <ChallengePanel dispatch={store.dispatch} />
+            <ChallengePanel dispatch={gesture.dispatch} />
           </figure>
-          <StudioControls store={store} />
+          <StudioControls store={controlsStore} gesture={gesture} />
         </main>
         <StudioStatus />
       </div>

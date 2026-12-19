@@ -4,6 +4,7 @@ import type { Command } from '../domain/commands';
 import { INITIAL_STUDIO_STATE } from '../domain/defaults';
 import { reduce } from '../domain/reducer';
 import type { ChallengeId } from '../domain/state';
+import { GestureController } from '../input/gesture/gestureController';
 import { createStore } from '../store/createStore';
 import { StudioStoreContext } from '../store/useStudio';
 import { StudioControls } from './StudioControls';
@@ -16,7 +17,7 @@ function renderChallenge(challengeId: ChallengeId) {
   store.dispatch({ type: 'setMode', mode: 'challenge', challengeId });
   render(
     <StudioStoreContext.Provider value={store}>
-      <StudioControls store={store} />
+      <StudioControls store={store} gesture={new GestureController(store)} />
       <StudioStatus />
     </StudioStoreContext.Provider>,
   );

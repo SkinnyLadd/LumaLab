@@ -17,8 +17,8 @@ MediaPipe 1.3.0's `FilesetResolver.forVisionTasks(path, false)` selects the clas
 | `wasm/NOTICE.txt` | 1,363,782 | `62b454ca2d54c648503d8b90f0143a223ca1152b328b3fb4a7c13286f6a574ff` |
 | `LICENSE.txt` | 12,331 | `8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8` |
 
-The spike uses the Web API documented by Google and the installed 1.3.0 declarations in `vision.d.ts`. The spike page's content security policy limits connections to its own origin and blocks the SDK's usage metrics endpoint. [Hand Landmarker Web API](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker?tab=Web) · [MediaPipe Tasks privacy notice](https://developers.google.com/edge/mediapipe/solutions/privacy)
+The studio and development spike use the Web API documented by Google and the installed 1.3.0 declarations in `vision.d.ts`. Both pages restrict connections to the local origin to block the SDK's usage metrics endpoint. [Hand Landmarker Web API](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker?tab=Web) · [MediaPipe Tasks privacy notice](https://developers.google.com/edge/mediapipe/solutions/privacy)
 
 The speed-adaptive smoothing follows the One Euro filter described by Géry Casiez, Nicolas Roussel and Daniel Vogel (CHI 2012). [Paper](https://doi.org/10.1145/2207676.2208639)
 
-Codex implemented and tested the T5a spike, including the filter, pinch machine, calibration, camera adapter, trial recorder and build wiring. Codex also implemented the T5b-1 hardening and verification helpers. The team runs and records the hardware gate.
+Codex implemented and tested the T5a spike, including the filter, pinch machine, calibration, camera adapter, trial recorder and build wiring. Codex also implemented the T5b-1 hardening and verification helpers. GPT-6.2 Sol implemented the T5b-1.1 pinch fix and T5b-2 studio integration with tests. Codex reviewed the changes, documented the implementation and ran independent browser checks. The team runs and records the hardware trials.

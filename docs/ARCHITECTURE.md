@@ -100,7 +100,7 @@ interface StudioState {
   referencePreview: boolean; // show the challenge reference instead of current; never mutates current
   sweep: { playing: boolean; startedAt: number | null; startAzimuthDeg: number };
   viewResetToken: number; // incremented by resetView; renderer resets its camera when it changes
-  gesture: GestureStatus; // always 'off' until T5 adds the commands that change it
+  gesture: GestureStatus; // starts off and resets when the camera stops
   challengeResult: ChallengeResult | null; // last check result
   tutor: TutorState; // mastery, attempts and in-memory help state (see §9)
 }
@@ -108,7 +108,7 @@ interface StudioState {
 
 Defaults are in `src/domain/defaults.ts`. The studio starts in Explore with no selection, light azimuth 45°, elevation 45°, intensity 1, Spot, and Phong/Glossy on all surfaces. Tutor defaults are defined in §9.
 
-**Camera state is owned by the renderer** (OrbitControls), not by the store. The store only holds `viewResetToken`. Reset view never touches light or surfaces.
+**The renderer owns the 3D view** through OrbitControls. The store holds `viewResetToken`. Reset view never touches light or surfaces. The hand controller owns a separate webcam session.
 
 ## 5. Commands (`src/domain/commands.ts`)
 
@@ -152,12 +152,12 @@ type InputSource = 'ui' | 'keyboard' | 'gesture' | 'sweep';
 
 ### Arbitration rules (reducer-enforced)
 
-1. **Conventional light input** = `setLightDirection` / `nudgeLight` / `setIntensity` with `source` `ui` or `keyboard`, plus `setLightType` (which has no source field and is always conventional). It stops the sweep (`playing: false`, `startedAt: null`) and, if `gesture === 'engaged'`, sets `gesture` to `'ready'`: the hand is still tracked, but the user must release and pinch again (T5's pinch machine enforces the release).
-2. Light commands with `source: 'gesture'` are ignored unless the gesture state is `engaged`. They are also ignored while `referencePreview` is on (T5b-2), which matches the UI lock.
+1. **Conventional light input** includes `setLightDirection`, `nudgeLight` and `setIntensity` from the UI or keyboard, plus `setLightType`. It stops the sweep and releases a grip. The studio routes conventional commands through the controller before reducing them. This also cancels an unfinished pinch when a fader is already at its limit and no store notification would fire.
+2. The reducer ignores gesture light commands unless engaged and outside reference preview. Opening the Guide or preview suspends pinching. Returning to the current view, changing modes or challenges, and restarting a challenge require fresh arming.
 3. `setReferencePreview` never changes `light` or `surfaces`. Challenge checks always use the current state, never the reference.
 4. `resetChallenge` restores that challenge's documented start state (light + surfaces) and clears `challengeResult`; it does not touch the camera. `resetView` only increments `viewResetToken`.
 5. With `prefers-reduced-motion`, `playSweep` is still allowed when explicitly pressed, but never autoplays.
-6. Gesture vs sweep (implemented in T5b): the command that moves `gesture` to `'engaged'` also stops the sweep, so the sweep and the hand never drive the light at the same time.
+6. Engaging stops the sweep. Pressing Play cancels a grip before starting the sweep. While engaged, the renderer enlarges the lamp marker and redraws even if the light position has yet to change.
 7. Light commands with `source: 'sweep'` are ignored while the sweep is stopped. A late tick cannot overwrite a paused azimuth, a manual edit, or a challenge's start state.
 8. A change to any light or surface value in Challenge mode clears `challengeResult`. Preview toggles, object selection and `resetView` keep the result because they leave the attempt intact.
 
@@ -290,13 +290,13 @@ interface Attempt {
 - **Persistence.** The app loads `{ version: 1, mastery }` from `localStorage` key `lumalab.profile.v1` on start-up with `tutorLoad` and saves the four mastery values after changes. A corrupt profile leaves the initial estimates in place. An unavailable browser store still allows the tutor to learn during the session. "Forget me" dispatches `tutorForget` and removes the key. Attempts and hints live in memory.
 - **Panel UI.** Mastery is shown per concept as text and a bar, with the hint, any misconception explanation, the recommendation with its reason, and "Forget me". Each item says why it appeared.
 - **Frustration (I3, T8a).** Help uses behaviour signals. The reducer evaluates the command's `now` in Challenge mode while no offer is showing and `now ≥ helpCooldownUntil`. Three failed checks in the active challenge or three challenge resets within an inclusive 60 s window trigger an offer. When more than one reason applies, failed checks take priority, followed by resets and then idle time.
-  - A user command in Challenge mode updates `lastActivityAt`. Sweep updates, profile loading and ticks leave the activity timestamp alone. A `tutorTick` offers idle help after 45 s without activity while the active challenge is unsolved. A pass keeps the challenge solved through later edits and checks. Starting or resetting a challenge clears `solved`. `tutorForget` restores the tutor defaults and starts a fresh idle interval when a challenge is active.
+  - A user command in Challenge mode updates `lastActivityAt`. Sweep updates, profile loading, ticks and hand status transitions do not count as activity. A gesture counts when it changes the light. A `tutorTick` offers idle help after 45 s without activity while the active challenge is unsolved. A pass keeps the challenge solved through later edits and checks. Starting or resetting a challenge clears `solved`. `tutorForget` restores the tutor defaults and starts a fresh idle interval when a challenge is active.
   - The offer gives its reason and lets the learner show the reference when available, try the recommendation, reveal the exact correction, or dismiss help. Every action sends `dismissHelp`, which clears the offer and sets a 120 s cooldown. Starting a challenge or leaving Challenge mode clears the current offer and preserves the cooldown.
   - `tutorRevealCorrection` runs the active challenge's check against the current scene with `toleranceFor` and stores the feedback. It works before the first attempt and preserves the attempt log, mastery and hint levels. The challenge panel shows "Exact correction (requested)". A light or surface change, mode change, reset, check or `tutorForget` clears it.
 
 ## 10. Gesture (`src/input/gesture/`, T5)
 
-The development page at `/spike/gesture.html` owns its camera and marker. T5b-2 was cancelled after the Legion retest. The controller and studio commands described here and in §5 are historical design proposals.
+The studio offers hand control under Light in Explore and Challenges. It starts off for every visit. The development page at `/spike/gesture.html` owns its own camera and marker for controlled trials. Both paths use the same adapter, calibration, grip state machine and movement mapping.
 
 - `CameraAdapter`: start/stop `getUserMedia`, owns the `HandLandmarker` (VIDEO mode, `numHands: 1`), runs `detectForVideo` on the main thread throttled to ≤30 Hz with one detection in flight. Emits `{landmarks, t} | {none, t}`. Stops all tracks on disable/dispose. A worker is only considered if measured FPS suffers.
   - **Confidence (T5b-1):** the detection, presence and tracking confidences are set to 0.7. A result whose handedness score is below 0.7 is emitted as `{none, t}`.
@@ -308,16 +308,16 @@ The development page at `/spike/gesture.html` owns its camera and marker. T5b-2 
   - **Release and recovery.** The first frame above release freezes motion and starts open-hand confirmation. Loss, `cancel()` or a gap over 150 ms clears both holds and the movement baseline. Require a fresh open hand after each. Reject duplicate, backward, future and over-150-ms-old samples.
 - **Calibration.** Hold an open hand and then a pinch for 1.5 s each. Skip the first 300 ms of each pose. Require eight or more usable observations per pose spanning at least 500 ms. Use the sorted ratios at rounded indices `(n − 1) × 0.1` and `(n − 1) × 0.9`. Reject a central spread over 0.24 in either pose. Let `p` be the high pinch ratio and `g` the gap to the low open ratio. Require `g ≥ 0.24`.
   - Engage at `min(0.40, p + g / 5)` and release at `min(0.65, max(p + g / 2, engage + 0.08))`. Both thresholds must fit strictly inside the gap with at least 0.08 between them. These values are candidates for the hardware retest.
-  - A rejected calibration explains why and uses defaults (0.25, 0.40). An interruption preserves the prior pair. Only the thresholds survive calibration, in memory.
-- **Trial scoring.** Measure the peak displacement from engagement using wrapped azimuth and clamped elevation. A clean release after at least 5° of movement can pass. The combined accidental count includes flagged first grabs, extra grabs within a trial and grabs between trials. Record the number of finished trials and any active attempt separately.
-- Proposed `GestureController` (cancelled T5b-2):
-  - **Wiring:** it connects the adapter, machine, mapping and store, and it is the only code that dispatches `setGestureStatus`.
-  - **Lazy loading:** `@mediapipe/tasks-vision` is loaded with a dynamic `import()` when the user turns gesture on. The camera-free studio never downloads it.
-  - **Sampling:** it samples on `video.requestVideoFrameCallback` while gesture is on. This is the one documented exception to "one animation loop". It runs only while the camera delivers frames, and it never renders.
-  - **Stopping:** it stops the tracks on disable, unmount and `visibilitychange` to hidden.
-  - **Fallback offer:** within 60 s, either 3 tracking losses or 3 short engages (under 300 ms with under 2° of movement) trigger a dismissible suggestion to use the sliders.
+  - The spike uses defaults on rejection. The studio waits for the learner to calibrate or choose defaults (0.25, 0.40). Recalibration releases the lamp. Incomplete poses show a reason and offer another attempt. Calibration samples are temporary and thresholds expire with the session.
+- **Development trials only.** Measure the peak displacement from engagement using wrapped azimuth and clamped elevation. A clean release after at least 5° of movement can pass. The combined accidental count includes flagged first grabs, extra grabs within a trial and grabs between trials. Record the number of finished trials and any active attempt separately.
+- **Studio controller** (`gestureController.ts`)
+  - **Session.** The controller connects to a muted, mirrored preview. It loads the camera adapter and its MediaPipe dependency on explicit enable. The studio restricts connections to its own origin. The model and WASM are served locally. Frames and raw landmarks are transient and never sent to the store, network or browser storage.
+  - **Sampling.** Video frame callbacks trigger sampling. Only the renderer draws animation frames. A separate timeout expires stale tracking even if the video stops delivering callbacks. The controller checks session identity after asynchronous work and ignores late events.
+  - **Feedback.** The store receives status transitions. Arming prompts, countdown, quality, practice and recovery guidance stay in the panel's session view. The panel updates quality at most four times per second. The practice tip can be skipped or completed by moving the lamp at least 2° and releasing it.
+  - **Recovery.** Within a rolling 60 seconds, either three distinct tracking losses or three grabs lasting under 300 ms with peak displacement under 2° prompt a dismissible suggestion to use conventional controls. Use the wrapped difference in azimuth and actual clamped elevation to measure peak movement. A system cancellation does not count as a brief grab.
+  - **Cleanup.** Disable, hidden page, page exit, unmount and failure stop tracks and sampling, detach listeners, clear timers and release the model. Returning to the page requires explicit enable. A denied camera or missing video callback support leaves conventional controls available.
 - `OneEuroFilter` smooths each palm axis independently. The cutoff rises with speed to reduce lag during deliberate motion.
-- `mapGesture()` maps mirrored horizontal movement to azimuth and upward movement to elevation. The spike applies the `nudgeLight` deltas to its local marker at the adapter’s sampling rate.
+- `mapGesture()` maps mirrored horizontal movement to azimuth and upward movement to elevation. The studio dispatches nonzero deltas through the reducer. The spike applies the `nudgeLight` deltas to its local marker at the adapter’s sampling rate.
 - All transition logic is tested with synthetic landmark sequences.
 
 ## 11. Testing seams
@@ -336,7 +336,7 @@ Approved on 2026-12-05 from the design canvas (https://claude.ai/artifact/ENF79U
 - **Shape.** Panels have a hairline border and a 30 px radius, with no fills or shadows. Buttons are pills: the primary is filled `#f2f2ef` with dark text, the secondary is outlined. Choice groups are segmented pills, where the selected segment is filled.
 - **Lighting plot orientation.** The plot matches the camera's view from above, with the camera side ("Front") at the bottom and the camera's right on the right. Following §3, 0° is at the bottom, 90° at the right, 180° at the top and 270° at the left, so the default 45° lamp sits at the lower right. The canvas mockups drew it at the upper right, which was a mockup error.
 - **Lighting plot input.** A click, tap or drag sets direction using the pointer's angle around the centre. Right and Up add 5°, Left and Down subtract 5°, Page Up and Page Down adjust by 15°, and Home and End select 0° and 359°. The direction wraps. In Reference view the plot and faders show the current attempt's values with editing disabled.
-- **Progress and Guide.** The Progress pill shows the rounded average of the four mastery estimates and opens the tutor details. Guide opens the three-step orientation and keyboard shortcuts. The first visit opens Guide automatically. Dismissal uses the separate `lumalab.onboarding.v1` browser storage key, and Escape closes the dialog and returns focus to Guide.
+- **Progress and Guide.** The Progress pill shows the rounded average of the four mastery estimates and opens the tutor details. Guide explains the studio controls, optional camera input and keyboard shortcuts. The first visit opens Guide automatically. Dismissal uses the separate `lumalab.onboarding.v1` browser storage key, and Escape closes the dialog and returns focus to Guide.
 - **Studio layout.** The 3D view is the hero, in a hairline frame with a 30 px radius. The challenge sits in a glass bar inside the view, with the title, the hint, Check and Start over. The right column holds only two panels:
   - *Light*: the lighting plot (a top-down wheel, also the azimuth control), vertical Height and Brightness faders with large readouts, and a Spot/Point/Sun selector.
   - *Surface*: shading and finish as segmented pills, for the selected object.

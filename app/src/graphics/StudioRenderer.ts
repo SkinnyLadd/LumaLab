@@ -154,6 +154,11 @@ export class StudioRenderer {
       studio.light = replaceMainLight(studio.scene, studio.light, state.light.type);
     }
     let changed = this.positionLight(studio, state, azimuthDeg);
+    const engaged = state.gesture === 'engaged' && !state.referencePreview;
+    if (engaged !== (previous?.gesture === 'engaged' && !previous.referencePreview)) {
+      studio.marker.scale.setScalar(engaged ? 1.5 : 1);
+      changed = true;
+    }
 
     for (const { id } of Object.values(SCENE_OBJECTS)) {
       const surface = state.surfaces[id];

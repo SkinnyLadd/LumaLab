@@ -39,6 +39,14 @@ cd app && pnpm exec playwright install chromium    # once, for e2e tests
 
 Individual scripts are available inside `app/` as `pnpm <script>`. See `app/package.json`.
 
+## Optional hand control
+
+In the studio, turn on **Hand control (camera)** under Light. Use a desktop browser on localhost or HTTPS. Allow camera access, then calibrate with an open hand followed by a pinch. A plain background and light from the front help tracking.
+
+Open your hand until ready. Pinch your thumb and index finger together, then move your hand sideways to rotate the light or up and down to change its height. Open your fingers to leave the light in place. The plot, faders and keyboard remain available if tracking is difficult or you decline permission.
+
+The camera starts off. The model runs locally. Video and hand landmarks are never saved or uploaded. Turning hand control off or hiding the page stops the camera and clears calibration.
+
 ## Deployment
 
 The site is a static build, with nothing running on a server. `.github/workflows/deploy.yml` installs the pinned toolchain, runs `moon run app:check`, and uploads `app/dist/` to the Cloudflare Pages project `lumalab-studio`:

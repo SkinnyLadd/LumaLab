@@ -236,6 +236,30 @@ describe('StudioRenderer', () => {
     expect(disposePbr).toHaveBeenCalledTimes(1);
   });
 
+  it('redraws when the stationary lamp is gripped or released, retaining light and arrow properties', () => {
+    const studio = start();
+    const [scene] = draw();
+    const marker = scene.getObjectByName('lightMarker');
+    if (!marker) throw new Error('Expected the light marker');
+    const light = getLight(scene);
+    const position = light.position.clone();
+    const intensity = light.intensity;
+    const arrowVisibility = marker.children[0]?.visible;
+    expect(marker.scale.toArray()).toEqual([1, 1, 1]);
+    studio.update({ ...INITIAL_STUDIO_STATE, gesture: 'ready' });
+    expect(frames.size).toBe(0);
+    studio.update({ ...INITIAL_STUDIO_STATE, gesture: 'engaged' });
+    draw(16);
+    expect(marker.scale.x).toBeGreaterThan(1);
+    expect(light.position).toEqual(position);
+    expect(light.intensity).toBe(intensity);
+    expect(marker.children[0]?.visible).toBe(arrowVisibility);
+    studio.update({ ...INITIAL_STUDIO_STATE, gesture: 'lost' });
+    draw(32);
+    expect(marker.scale.toArray()).toEqual([1, 1, 1]);
+    expect(frames.size).toBe(0);
+  });
+
   it('switches light classes at the same orbit position and disposes the old shadow maps and targets', () => {
     const studio = start();
     const [scene] = draw();

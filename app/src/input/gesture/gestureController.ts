@@ -1,0 +1,458 @@
+import type { Command } from '../../domain/commands';
+import { angleDiff } from '../../domain/geometry';
+import type { GestureStatus, LightState } from '../../domain/state';
+import type { StudioStore } from '../../store/createStore';
+import { calibrate, DEFAULT_THRESHOLDS, type PinchThresholds } from './calibration';
+import { CalibrationCapture } from './calibrationCapture';
+import type { CameraAdapter, CameraCallbacks, CameraStatus } from './cameraAdapter';
+import { mapGesture } from './mapping';
+import {
+  MAX_FRAME_AGE_MS,
+  PinchMachine,
+  type GestureFrame,
+  type PinchOutput,
+} from './pinchMachine';
+
+type Camera = Pick<CameraAdapter, 'start' | 'sample' | 'dispose' | 'trackingQuality'>;
+type CameraLoader = () => Promise<{
+  CameraAdapter: new (video: HTMLVideoElement, callbacks: CameraCallbacks) => Camera;
+}>;
+
+export interface GestureView {
+  camera: 'off' | 'requesting' | 'running' | 'unavailable';
+  setup: 'choose' | 'calibrating' | 'ready';
+  message: string;
+  paused: boolean;
+  calibrationIssue: string | undefined;
+  countdown: string | undefined;
+  practice: boolean;
+  quality: number | undefined;
+  fallback: boolean;
+}
+
+const OFF: GestureView = {
+  camera: 'off',
+  setup: 'choose',
+  message: 'Camera off',
+  paused: false,
+  calibrationIssue: undefined,
+  countdown: undefined,
+  practice: false,
+  quality: undefined,
+  fallback: false,
+};
+const LOOKING = 'Looking for a hand';
+const OPEN = 'Open your hand';
+const PAUSED = 'Hand control paused';
+const RETRY = 'The hand tracking model could not load. Retry the camera or reload the studio.';
+const BRIEF_GRAB_MS = 300;
+const MIN_MOVE_DEG = 2;
+const FALLBACK_WINDOW_MS = 60_000;
+const UI_INTERVAL_MS = 250;
+
+interface Grab {
+  startedAt: number;
+  light: LightState;
+  peak: number;
+}
+
+interface Session {
+  video: HTMLVideoElement;
+  listeners: AbortController;
+  unsubscribe: () => void;
+  camera?: Camera;
+  frameCallback?: number | undefined;
+  expiry?: number | undefined;
+  refresh?: number;
+  calibrationTimer?: number | undefined;
+  lastFrame: number;
+  capture?: CalibrationCapture | undefined;
+  thresholds?: Readonly<PinchThresholds> | undefined;
+  machine: PinchMachine;
+  grab?: Grab | undefined;
+  losses: number[];
+  briefGrabs: number[];
+  fallbackDismissed: boolean;
+  practiceDone: boolean;
+}
+
+function recent(events: number[], now: number): number[] {
+  // Three events are enough to decide whether the suggestion is active.
+  return events.filter((time) => time > now - FALLBACK_WINDOW_MS).slice(-3);
+}
+
+export class GestureController {
+  private video: HTMLVideoElement | undefined;
+  private session: Session | undefined;
+  private guideOpen = false;
+  private view = OFF;
+  private readonly listeners = new Set<() => void>();
+
+  constructor(
+    private readonly store: StudioStore,
+    private readonly loadCamera: CameraLoader = () => import('./cameraAdapter'),
+  ) {}
+
+  getView = () => this.view;
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  connect(video: HTMLVideoElement): () => void {
+    this.video = video;
+    return () => {
+      if (this.video !== video) return;
+      this.video = undefined;
+      this.disable();
+    };
+  }
+
+  enable = async (): Promise<void> => {
+    const video = this.video;
+    if (!video || this.session || document.hidden) return;
+    if (
+      typeof video.requestVideoFrameCallback !== 'function' ||
+      typeof video.cancelVideoFrameCallback !== 'function'
+    ) {
+      this.fail(
+        'This browser cannot track camera frames. Try a current browser or use the light controls.',
+      );
+      return;
+    }
+
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    const session: Session = {
+      video,
+      listeners,
+      unsubscribe: this.store.subscribe(this.syncPause),
+      lastFrame: -Infinity,
+      machine: new PinchMachine(),
+      losses: [],
+      briefGrabs: [],
+      fallbackDismissed: false,
+      practiceDone: false,
+    };
+    this.session = session;
+    document.addEventListener('visibilitychange', this.onVisibility, { signal });
+    window.addEventListener('pagehide', this.disable, { signal });
+    this.publish('requesting');
+    this.update({ ...OFF, camera: 'requesting', message: 'Starting camera…' });
+
+    try {
+      const { CameraAdapter } = await this.loadCamera();
+      if (session !== this.session) return;
+      session.camera = new CameraAdapter(video, {
+        onStatus: (status) => this.onStatus(session, status),
+        onFrame: (frame) => this.onFrame(session, frame),
+      });
+      await session.camera.start();
+    } catch {
+      if (session === this.session) this.fail(RETRY);
+    }
+  };
+
+  disable = (): void => {
+    this.stop();
+    this.publish('off');
+    this.update(OFF);
+  };
+
+  dispatch = (command: Command): void => {
+    // The store only notifies on changed snapshots. A fader at its clamp must
+    // still disarm a pending pinch before the next video frame arrives.
+    if (
+      command.type === 'setLightType' ||
+      command.type === 'playSweep' ||
+      command.type === 'setMode' ||
+      command.type === 'resetChallenge' ||
+      ('source' in command && (command.source === 'ui' || command.source === 'keyboard'))
+    ) {
+      this.cancelGrip();
+    }
+    this.store.dispatch(command);
+  };
+
+  setGuideOpen = (open: boolean): void => {
+    this.guideOpen = open;
+    this.syncPause();
+  };
+
+  calibrate = (): void => {
+    const session = this.session;
+    if (!session || this.view.camera !== 'running' || this.view.paused || session.capture) return;
+    this.resetMachine(session);
+    session.thresholds = undefined;
+    session.capture = new CalibrationCapture(performance.now());
+    this.update({ setup: 'calibrating', calibrationIssue: undefined, practice: false });
+    this.updateCalibration(session);
+    session.calibrationTimer = window.setInterval(() => this.updateCalibration(session), 100);
+  };
+
+  cancelCalibration = (): void => {
+    const session = this.session;
+    if (!session?.capture) return;
+    this.stopCalibration(session);
+    this.update({ setup: 'choose', countdown: undefined, message: LOOKING });
+  };
+
+  useDefaults = (): void => {
+    const session = this.session;
+    if (!session || this.view.camera !== 'running' || this.view.paused || session.capture) return;
+    this.finishSetup(session, DEFAULT_THRESHOLDS);
+  };
+
+  skipPractice = (): void => {
+    if (!this.session) return;
+    this.session.practiceDone = true;
+    this.update({ practice: false });
+  };
+
+  dismissFallback = (): void => {
+    if (!this.session) return;
+    this.session.fallbackDismissed = true;
+    this.update({ fallback: false });
+  };
+
+  private onVisibility = (): void => {
+    if (document.hidden) this.disable();
+  };
+
+  private onStatus(session: Session, status: CameraStatus): void {
+    if (session !== this.session) return;
+    if (status.state === 'unavailable') {
+      this.fail(status.reason);
+    } else if (status.state === 'running') {
+      this.update({ camera: 'running', message: LOOKING });
+      this.publish('searching');
+      this.scheduleFrame(session);
+      session.refresh = window.setInterval(() => this.updateQuality(session), UI_INTERVAL_MS);
+    }
+  }
+
+  private scheduleFrame(session: Session): void {
+    session.frameCallback = session.video.requestVideoFrameCallback(() => {
+      session.frameCallback = undefined;
+      if (session !== this.session) return;
+      session.camera?.sample();
+      if (session === this.session) this.scheduleFrame(session);
+    });
+  }
+
+  private onFrame(session: Session, frame: GestureFrame): void {
+    if (session !== this.session || this.view.paused) return;
+    const now = performance.now();
+    if (session.capture) {
+      session.capture.record(frame, now);
+      return;
+    }
+    if (
+      !session.thresholds ||
+      !Number.isFinite(frame.t) ||
+      frame.t > now ||
+      now - frame.t > MAX_FRAME_AGE_MS ||
+      frame.t <= session.lastFrame
+    ) {
+      return;
+    }
+    // A new callback can run before an overdue expiry timer gets CPU time.
+    if (frame.t - session.lastFrame > MAX_FRAME_AGE_MS) {
+      this.applyPinch(session, session.machine.expire(frame.t), frame.t);
+    }
+    session.lastFrame = frame.t;
+    this.applyPinch(session, session.machine.update(frame, now), frame.t);
+    window.clearTimeout(session.expiry);
+    session.expiry = window.setTimeout(
+      () => {
+        session.expiry = undefined;
+        if (session === this.session) {
+          const time = performance.now();
+          this.applyPinch(session, session.machine.expire(time), time);
+        }
+      },
+      MAX_FRAME_AGE_MS + 1 - (performance.now() - frame.t),
+    );
+  }
+
+  private applyPinch(session: Session, output: PinchOutput, time: number): void {
+    const previous = this.store.getState().gesture;
+    if (output.state === 'lost' && previous !== 'lost') {
+      session.losses = recent([...session.losses, time], time);
+      this.updateFallback(session, time);
+    }
+    if (output.state === 'engaged') {
+      session.grab ??= { startedAt: time, light: this.store.getState().light, peak: 0 };
+      this.publish('engaged');
+      if (output.delta && (output.delta.x !== 0 || output.delta.y !== 0)) {
+        this.store.dispatch(mapGesture(output.delta));
+        const light = this.store.getState().light;
+        const start = session.grab.light;
+        const movement = Math.hypot(
+          angleDiff(start.azimuthDeg, light.azimuthDeg),
+          light.elevationDeg - start.elevationDeg,
+        );
+        session.grab.peak = Math.max(session.grab.peak, movement);
+      }
+      this.update({ message: 'Moving light' });
+      return;
+    }
+    const grab = session.grab;
+    session.grab = undefined;
+    if (grab && output.state === 'ready') {
+      if (grab.peak >= MIN_MOVE_DEG) {
+        this.skipPractice();
+      } else if (time - grab.startedAt < BRIEF_GRAB_MS) {
+        session.briefGrabs = recent([...session.briefGrabs, time], time);
+        this.updateFallback(session, time);
+      }
+    }
+    this.publish(output.state);
+    const message =
+      output.state === 'searching'
+        ? LOOKING
+        : output.state === 'lost'
+          ? 'Tracking lost'
+          : output.holding
+            ? 'Hold the pinch'
+            : output.armed
+              ? 'Ready to pinch'
+              : OPEN;
+    this.update({ message });
+  }
+
+  private cancelGrip(): void {
+    const session = this.session;
+    if (!session?.thresholds || this.view.paused) return;
+    session.machine.cancel();
+    session.grab = undefined;
+    const status = this.store.getState().gesture;
+    if (status === 'engaged' || status === 'ready') {
+      this.publish('ready');
+      this.update({ message: OPEN });
+    }
+  }
+
+  private syncPause = (): void => {
+    const session = this.session;
+    if (!session || this.view.camera !== 'running') return;
+    const paused = this.guideOpen || this.store.getState().referencePreview;
+    if (paused === this.view.paused) return;
+    this.stopCalibration(session);
+    this.update({
+      paused,
+      setup: session.thresholds ? 'ready' : 'choose',
+      countdown: undefined,
+      message: paused ? PAUSED : LOOKING,
+    });
+    this.resetMachine(session);
+  };
+
+  private resetMachine(session: Session): void {
+    session.machine = new PinchMachine(session.thresholds);
+    session.grab = undefined;
+    session.lastFrame = -Infinity;
+    window.clearTimeout(session.expiry);
+    session.expiry = undefined;
+    this.publish('searching');
+  }
+
+  private updateCalibration(session: Session): void {
+    const capture = session.capture;
+    if (!capture || session !== this.session) return;
+    const progress = capture.progress(performance.now());
+    if (progress) {
+      this.update({
+        message:
+          progress.pose === 'open' ? 'Hold your hand open' : 'Pinch your thumb and index finger',
+        countdown: (Math.ceil(progress.remainingMs / 100) / 10).toFixed(1),
+      });
+      return;
+    }
+    const { reason, thresholds } = calibrate(capture.samples);
+    this.stopCalibration(session);
+    if (reason) {
+      this.update({
+        setup: 'choose',
+        countdown: undefined,
+        calibrationIssue: reason,
+        message: `Calibration incomplete. ${reason}`,
+      });
+    } else {
+      this.finishSetup(session, thresholds);
+    }
+  }
+
+  private stopCalibration(session: Session): void {
+    session.capture = undefined;
+    window.clearInterval(session.calibrationTimer);
+    session.calibrationTimer = undefined;
+  }
+
+  private finishSetup(session: Session, thresholds: Readonly<PinchThresholds>): void {
+    session.thresholds = thresholds;
+    this.resetMachine(session);
+    this.update({
+      setup: 'ready',
+      countdown: undefined,
+      calibrationIssue: undefined,
+      message: LOOKING,
+      practice: !session.practiceDone,
+    });
+  }
+
+  private updateQuality(session: Session): void {
+    const now = performance.now();
+    const quality = session.camera?.trackingQuality(now);
+    this.update({ quality: quality === undefined ? undefined : Math.floor(quality * 100) });
+    this.updateFallback(session, now);
+  }
+
+  private updateFallback(session: Session, now: number): void {
+    const fallback =
+      !session.fallbackDismissed &&
+      (recent(session.losses, now).length >= 3 || recent(session.briefGrabs, now).length >= 3);
+    this.update({ fallback });
+  }
+
+  private stop(): void {
+    const session = this.session;
+    if (!session) return;
+    this.session = undefined;
+    session.listeners.abort();
+    session.unsubscribe();
+    if (session.frameCallback !== undefined) {
+      session.video.cancelVideoFrameCallback(session.frameCallback);
+    }
+    window.clearTimeout(session.expiry);
+    window.clearInterval(session.refresh);
+    this.stopCalibration(session);
+    session.camera?.dispose();
+  }
+
+  private fail(reason: string): void {
+    this.stop();
+    this.publish('unavailable');
+    this.update({ ...OFF, camera: 'unavailable', message: reason });
+  }
+
+  private publish(status: GestureStatus): void {
+    if (this.store.getState().gesture !== status) {
+      this.store.dispatch({ type: 'setGestureStatus', status });
+    }
+  }
+
+  private update(changes: Partial<GestureView>): void {
+    const next = { ...this.view, ...changes };
+    if (
+      Object.keys(next).every((key) => {
+        const field = key as keyof GestureView;
+        return next[field] === this.view[field];
+      })
+    )
+      return;
+    this.view = next;
+    for (const listener of this.listeners) listener();
+  }
+}
