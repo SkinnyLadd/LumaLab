@@ -12,7 +12,7 @@ test('dismisses the first-visit Guide, adjusts light by keyboard, and opens Prog
   await page.goto('studio/');
   const guide = page.getByRole('button', { name: 'Guide' });
   const dialog = page.getByRole('dialog', { name: 'Studio guide' });
-  await expect(dialog.getByRole('heading')).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Start exploring' })).toBeFocused();
   await dialog.getByRole('button', { name: 'Start exploring' }).press('Enter');
   await expect(dialog).toBeHidden();
   await expect(guide).toBeFocused();
@@ -25,17 +25,17 @@ test('dismisses the first-visit Guide, adjusts light by keyboard, and opens Prog
   await height.press('ArrowUp');
   await expect(height).toHaveValue('46');
 
-  const progress = page.getByRole('button', { name: 'Progress 20%' });
+  const progress = page.getByRole('button', { name: 'Tutor', exact: true });
   await progress.press('Enter');
   const tutor = page.getByRole('region', { name: 'Tutor' });
   await expect(tutor.getByRole('meter')).toHaveCount(4);
-  await expect(tutor.getByRole('button', { name: 'Forget me' })).toBeVisible();
+  await expect(tutor.getByRole('button', { name: 'Reset tutor progress' })).toBeVisible();
   await progress.press('Escape');
   await expect(progress).toBeFocused();
   await expect(tutor).toBeHidden();
 
   await guide.press('Enter');
-  await expect(dialog.getByRole('heading')).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Start exploring' })).toBeFocused();
   await expect(dialog.getByRole('list', { name: 'Guide steps' }).getByRole('listitem')).toHaveCount(
     3,
   );

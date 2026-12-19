@@ -29,7 +29,7 @@ afterAll(() => {
 it('opens on the first visit, persists dismissal, and reopens from Guide', () => {
   const firstVisit = render(<Onboarding />, { reactStrictMode: true });
   const dialog = screen.getByRole('dialog', { name: 'Studio guide' });
-  expect(within(dialog).getByRole('heading')).toHaveFocus();
+  expect(within(dialog).getByRole('button', { name: /Start exploring|Close guide/ })).toHaveFocus();
   const steps = within(dialog).getByRole('list', { name: 'Guide steps' });
   expect(within(steps).getAllByRole('listitem')).toHaveLength(3);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Start exploring' }));
@@ -43,7 +43,9 @@ it('opens on the first visit, persists dismissal, and reopens from Guide', () =>
   const guide = screen.getByRole('button', { name: 'Guide' });
   fireEvent.click(guide);
   const reopened = screen.getByRole('dialog', { name: 'Studio guide' });
-  expect(within(reopened).getByRole('heading')).toHaveFocus();
+  expect(
+    within(reopened).getByRole('button', { name: /Start exploring|Close guide/ }),
+  ).toHaveFocus();
   fireEvent(reopened, new Event('cancel', { cancelable: true }));
   expect(reopened).not.toHaveAttribute('open');
   expect(guide).toHaveFocus();

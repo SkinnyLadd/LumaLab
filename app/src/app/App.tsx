@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { displayedState } from '../domain/challenges';
 import { INITIAL_STUDIO_STATE } from '../domain/defaults';
+import type { Command } from '../domain/commands';
 import { reduce } from '../domain/reducer';
 import { StudioRenderer } from '../graphics/StudioRenderer';
 import type { RendererError } from '../graphics/StudioRenderer';
@@ -11,7 +12,7 @@ import { StudioStoreContext } from '../store/useStudio';
 import { TUTOR_TICK_MS } from '../tutor/help';
 import { ChallengePanel } from '../ui/ChallengePanel';
 import { ModeSwitch } from '../ui/ModeSwitch';
-import { ViewportSelection } from '../ui/ObjectSelection';
+import { ObjectSelection } from '../ui/ObjectSelection';
 import { Onboarding } from '../ui/Onboarding';
 import { ProgressDisclosure } from '../ui/ProgressDisclosure';
 import { StudioControls } from '../ui/StudioControls';
@@ -29,7 +30,22 @@ export function App() {
     createStore(INITIAL_STUDIO_STATE, reduce, () => performance.now()),
   );
   const [gesture] = useState(() => new GestureController(store));
-  const [controlsStore] = useState(() => ({ ...store, dispatch: gesture.dispatch }));
+  const [yaw, setYaw] = useState(0);
+  const [tab, setTab] = useState<'Light' | 'Surface'>('Light');
+  const [controlsStore] = useState(() => ({
+    ...store,
+    dispatch(command: Command) {
+      gesture.dispatch(command);
+      const state = store.getState();
+      if (command.type === 'setMode' || command.type === 'resetChallenge') {
+        setTab(state.challengeId === 'reproduceSurface' ? 'Surface' : 'Light');
+      }
+      if (command.type === 'selectObject' && command.id && state.mode === 'explore')
+        setTab('Surface');
+    },
+  }));
+  const preview = useSyncExternalStore(store.subscribe, () => store.getState().referencePreview);
+  const camera = useSyncExternalStore(gesture.subscribe, gesture.getView).camera;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mode = useSyncExternalStore(store.subscribe, () => store.getState().mode);
   const [fps, setFps] = useState<number | null>(null);
@@ -54,7 +70,8 @@ export function App() {
     const timer = window.setTimeout(() => {
       const renderer = new StudioRenderer(canvas, {
         getCurrentState: store.getState,
-        onPick: (id) => store.dispatch({ type: 'selectObject', id }),
+        onYaw: setYaw,
+        onPick: (id) => controlsStore.dispatch({ type: 'selectObject', id }),
         onSweepTick: (azimuthDeg) =>
           store.dispatch({
             type: 'setLightDirection',
@@ -79,7 +96,7 @@ export function App() {
       window.clearTimeout(timer);
       dispose?.();
     };
-  }, [store]);
+  }, [store, controlsStore]);
 
   useEffect(() => bindKeyboardShortcuts(controlsStore), [controlsStore]);
 
@@ -88,26 +105,60 @@ export function App() {
     <StudioStoreContext.Provider value={store}>
       <div className="studio">
         <header className="studio-header">
-          <h1>LumaLab.</h1>
-          <ModeSwitch dispatch={gesture.dispatch} />
+          <h1>
+            <a href="/">LumaLab.</a>
+          </h1>
+          <ModeSwitch dispatch={controlsStore.dispatch} />
           <div className="header-actions">
             <ProgressDisclosure
-              dispatch={store.dispatch}
+              dispatch={controlsStore.dispatch}
+              onOpenChange={gesture.setTutorOpen}
               onForget={() => forgetTutorProfile(store, getProfileStorage)}
             />
-            <Onboarding onOpenChange={gesture.setGuideOpen} />
+            <Onboarding
+              onOpenChange={gesture.setGuideOpen}
+              onStop={
+                camera === 'running' || camera === 'requesting'
+                  ? () => gesture.disable()
+                  : undefined
+              }
+            />
           </div>
         </header>
+        <a className="skip" href="#controls">
+          Jump to controls
+        </a>
         <main className="studio-layout">
           <figure className="studio-figure">
+            <div className="viewport-toolbar">
+              <ObjectSelection dispatch={controlsStore.dispatch} />
+              <button
+                className="reset-view"
+                type="button"
+                onClick={() => controlsStore.dispatch({ type: 'resetView' })}
+              >
+                Reset view
+              </button>
+            </div>
             <div className="viewport-frame">
+              {preview && (
+                <span role="status" className="preview-badge">
+                  Viewing reference
+                </span>
+              )}
               <canvas
                 className="studio-viewport"
                 ref={canvasRef}
+                id="scene"
+                tabIndex={0}
                 role="img"
+                aria-describedby="scene-keys"
                 aria-label="3D studio with a sphere, a cube, and a torus knot lit by a movable light"
                 hidden={!!error}
               />
+              <span id="scene-keys" className="scene-keys">
+                Arrows move the light · 1–3 select objects · R resets the view
+              </span>
               {rendererState === 'preparing' && (
                 <p className="viewport-message" role="status">
                   Preparing studio…
@@ -123,20 +174,16 @@ export function App() {
                   {fps === null ? 'Renderer idle' : `${fps} FPS`}
                 </span>
               )}
-              <div className="viewport-toolbar">
-                <ViewportSelection />
-                <button
-                  className="reset-view"
-                  type="button"
-                  onClick={() => store.dispatch({ type: 'resetView' })}
-                >
-                  Reset view
-                </button>
-              </div>
             </div>
-            <ChallengePanel dispatch={gesture.dispatch} />
+            <ChallengePanel dispatch={controlsStore.dispatch} />
           </figure>
-          <StudioControls store={controlsStore} gesture={gesture} />
+          <StudioControls
+            store={controlsStore}
+            gesture={gesture}
+            yaw={yaw}
+            tab={tab}
+            onTab={setTab}
+          />
         </main>
         <StudioStatus />
       </div>

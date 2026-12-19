@@ -97,28 +97,28 @@ describe('App studio composition', () => {
     expect(screen.queryByText('Preparing studio…')).not.toBeInTheDocument();
   });
 
-  it('keeps the radio group, viewport caption, and renderer pick in sync', () => {
+  it('keeps the radio group, compact selection, and renderer pick in sync', () => {
     render(<App />);
     act(() => vi.advanceTimersByTime(0));
     const group = within(screen.getByRole('group', { name: 'Object selection' }));
-    const caption = within(screen.getByRole('figure'));
+    const compact = group.getByRole('combobox', { name: 'Object' });
     const callbacks = mockRenderer.mount.mock.lastCall?.[1];
     if (!callbacks) throw new Error('Expected the studio to mount');
 
-    expect(group.getByRole('radio', { name: 'None' })).toBeChecked();
-    expect(caption.getByText('None')).toBeVisible();
+    expect(group.getByRole('radio', { name: 'Sphere' })).toBeChecked();
+    expect(compact).toHaveValue('sphere');
     fireEvent.click(group.getByRole('radio', { name: 'Cube' }));
     expect(mockRenderer.update).toHaveBeenLastCalledWith(
       expect.objectContaining({ selectedObjectId: 'cube' }),
     );
-    expect(caption.getByText('Cube')).toBeVisible();
+    expect(compact).toHaveValue('cube');
 
     act(() => callbacks.onPick('torusKnot'));
     expect(group.getByRole('radio', { name: 'Torus knot' })).toBeChecked();
-    expect(caption.getByText('Torus knot')).toBeVisible();
+    expect(compact).toHaveValue('torusKnot');
     act(() => callbacks.onPick(null));
     expect(group.getByRole('radio', { name: 'None' })).toBeChecked();
-    expect(caption.getByText('None')).toBeVisible();
+    expect(compact).toHaveValue('none');
   });
 
   it('dispatches fader values and reflects the store’s elevation and intensity clamps', () => {
@@ -251,20 +251,21 @@ describe('App studio composition', () => {
     const status = container.querySelector('[aria-live="polite"]');
     expect(status).toHaveAttribute('aria-atomic', 'true');
     expect(status).toHaveTextContent(
-      'Selection None. Azimuth 45°, elevation 45°, intensity 1.00×.',
+      'Selection Sphere. Direction 45°, Height 45°, Brightness 1.00×.',
     );
     fireEvent.click(screen.getByRole('radio', { name: 'Cube' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Light' }));
     const azimuth = screen.getByRole('slider', { name: 'Lamp direction' });
     fireEvent.keyDown(azimuth, { key: 'PageUp' });
     act(() => vi.advanceTimersByTime(400));
     fireEvent.keyDown(azimuth, { key: 'PageUp' });
     act(() => vi.advanceTimersByTime(499));
     expect(status).toHaveTextContent(
-      'Selection None. Azimuth 45°, elevation 45°, intensity 1.00×.',
+      'Selection Sphere. Direction 45°, Height 45°, Brightness 1.00×.',
     );
     act(() => vi.advanceTimersByTime(1));
     expect(status).toHaveTextContent(
-      'Selection Cube. Azimuth 75°, elevation 45°, intensity 1.00×.',
+      'Selection Cube. Direction 75°, Height 45°, Brightness 1.00×.',
     );
   });
 
@@ -305,14 +306,14 @@ describe('App studio composition', () => {
     );
     act(() => vi.advanceTimersByTime(500));
     expect(container.querySelector('.studio-status')).toHaveTextContent(
-      'Azimuth 72°, elevation 30°, intensity 1.24×.',
+      'Direction 72°, Height 30°, Brightness 1.24×.',
     );
   });
 
   it('switches modes, offers three challenges, announces checks, and clears feedback on edits', () => {
     render(<App />);
     expect(screen.getByRole('radio', { name: 'Explore' })).toBeChecked();
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Challenge' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Challenges' }));
     const picker = screen.getByRole('combobox', { name: 'Challenge' });
     expect(picker).toHaveValue('shadowTarget');
@@ -321,16 +322,16 @@ describe('App studio composition', () => {
         .getAllByRole('option')
         .map(({ textContent }) => textContent),
     ).toEqual(['Shadow target', 'Match the reference light', 'Reproduce the surface']);
-    expect(screen.getByText(/ring on the ground/)).toBeVisible();
+    expect(screen.getByText(/shadow into the ring/)).toBeVisible();
     expect(screen.queryByRole('radio', { name: 'Reference' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Play sweep' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Animate light' })).not.toBeInTheDocument();
     fireEvent.change(picker, { target: { value: 'matchLight' } });
     const panel = within(screen.getByRole('region', { name: 'Match the reference light' }));
     const result = panel.getByRole('status', { name: 'Challenge result' });
     expect(result).toHaveAttribute('aria-live', 'polite');
     fireEvent.click(panel.getByRole('button', { name: 'Check' }));
-    expect(result).toHaveTextContent(/Failed.*Hint 1 of 3.*Light direction moves the highlights/);
-    expect(result).not.toHaveTextContent('Decrease azimuth');
+    expect(result).toHaveTextContent(/Try again.*Hint 1 of 3.*Direction and Height move shadows/);
+    expect(result).not.toHaveTextContent('Decrease Direction');
 
     const plot = screen.getByRole('slider', { name: 'Lamp direction' });
     fireEvent.keyDown(plot, { key: 'Home' });
@@ -347,10 +348,10 @@ describe('App studio composition', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: 'Explore' }));
     expect(picker).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Play sweep' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Animate light' })).toBeVisible();
     expect(screen.getByRole('slider', { name: 'Lamp direction' })).toHaveAttribute(
       'aria-valuenow',
-      '300',
+      '45',
     );
   });
 
@@ -373,20 +374,15 @@ describe('App studio composition', () => {
     );
     expect(azimuth).toHaveAttribute('aria-disabled', 'true');
     expect(azimuth).toHaveAttribute('aria-valuenow', '60');
-    const plus = screen.getByRole('button', { name: 'Increase height by 5°' });
-    expect(plus).toBeDisabled();
-    expect(
-      screen.getByRole('group', { name: 'Light direction and strength' }),
-    ).toHaveAccessibleDescription('Showing the reference. Switch back to Current to edit.');
-    const check = screen.getByRole('button', { name: 'Check' });
-    check.focus();
-    fireEvent.keyDown(check, { key: 'ArrowRight' });
+    expect(azimuth).not.toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+    const back = screen.getByRole('button', { name: 'Back to Current' });
+    fireEvent.keyDown(back, { key: 'ArrowRight' });
     expect(store.getState().light).toBe(currentLight);
-    fireEvent.click(check);
-    expect(store.getState().challengeResult?.passed).toBe(false);
-    fireEvent.click(screen.getByRole('radio', { name: 'Current' }));
+    fireEvent.click(back);
+    expect(store.getState().challengeResult).toBeNull();
     expect(azimuth).not.toHaveAttribute('aria-disabled');
-    expect(plus).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Increase height by 5°' })).toBeEnabled();
     expect(mockRenderer.update).toHaveBeenLastCalledWith(store.getState());
   });
 
@@ -413,19 +409,11 @@ describe('App studio composition', () => {
       }),
     );
 
-    const groups = ['Surface', 'Light type'].map((name) => screen.getByRole('group', { name }));
-    for (const group of groups) {
-      expect(group).toHaveAccessibleDescription(
-        'Showing the reference. Switch back to Current to edit.',
-      );
-      for (const radio of within(group).getAllByRole('radio')) expect(radio).toBeDisabled();
-    }
+    expect(screen.queryByRole('tabpanel')).toBeNull();
+    expect(screen.getByText('Viewing reference')).toBeVisible();
+    fireEvent.click(screen.getByRole('radio', { name: 'Current' }));
     expect(screen.getByRole('radio', { name: 'Phong' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Glossy' })).toBeChecked();
-    fireEvent.click(screen.getByRole('radio', { name: 'Current' }));
-    for (const group of groups) {
-      for (const radio of within(group).getAllByRole('radio')) expect(radio).toBeEnabled();
-    }
     expect(mockRenderer.update).toHaveBeenLastCalledWith(
       expect.objectContaining({ surfaces: INITIAL_STUDIO_STATE.surfaces }),
     );
@@ -442,7 +430,7 @@ describe('App studio composition', () => {
     const attempt = store.getState();
     fireEvent.click(screen.getByRole('button', { name: 'Reset view' }));
     expect(store.getState()).toEqual({ ...attempt, viewResetToken: 1 });
-    fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restart challenge' }));
     expect(store.getState()).toEqual({
       ...attempt,
       ...CHALLENGE_SETUPS.shadowTarget.start,
@@ -487,7 +475,7 @@ describe('App studio composition', () => {
       serializeProfile({ direction: 0.8, intensity: 0.9, specular: 1, shading: 1 }),
     );
     render(<App />);
-    const progress = screen.getByRole('button', { name: 'Progress 93%' });
+    const progress = screen.getByRole('button', { name: 'Tutor' });
     expect(progress).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('region', { name: 'Tutor' })).not.toBeInTheDocument();
     fireEvent.click(progress);
@@ -495,7 +483,7 @@ describe('App studio composition', () => {
     const tutor = within(screen.getByRole('region', { name: 'Tutor' }));
     const direction = tutor.getByRole('meter', { name: 'Direction mastery' });
     expect(direction).toHaveAttribute('aria-valuetext', '80%');
-    expect(direction).toHaveAccessibleDescription(/update when you check a challenge/);
+    expect(direction).toHaveAccessibleDescription(/rise or fall after each check/);
     expect(tutor.getByText('80%', { exact: true })).toBeVisible();
     expect(tutor.getAllByRole('meter')).toHaveLength(4);
 
@@ -509,26 +497,33 @@ describe('App studio composition', () => {
       /5°.*0.08×.*tightened because.*at least 80%/,
     );
 
-    const forget = tutor.getByRole('button', { name: 'Forget me' });
-    expect(forget).toHaveAccessibleDescription(
+    expect(progress).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(progress);
+    const reopened = within(screen.getByRole('region', { name: 'Tutor' }));
+    fireEvent.click(reopened.getByRole('button', { name: 'Reset tutor progress' }));
+    const confirm = reopened.getByRole('button', { name: 'Confirm reset' });
+    expect(confirm).toHaveAccessibleDescription(
       /Clear the tutor’s attempt history and saved mastery/,
     );
-    fireEvent.click(forget);
-    expect(tutor.getByRole('status')).toHaveTextContent(
+    fireEvent.click(confirm);
+    expect(reopened.getByRole('status')).toHaveTextContent(
       'Tutor progress reset and saved profile removed.',
     );
-    expect(direction).toHaveAttribute('aria-valuetext', '20%');
+    expect(reopened.getByRole('meter', { name: 'Direction mastery' })).toHaveAttribute(
+      'aria-valuetext',
+      '20%',
+    );
     expect(window.localStorage.getItem(PROFILE_KEY)).toBeNull();
-    expect(tutor.getByText(/10°.*0.15×.*starting limits/)).toBeVisible();
-    expect(progress).toHaveAccessibleName('Progress 20%');
-    fireEvent.keyDown(forget, { key: 'Escape' });
+    fireEvent.click(reopened.getByText('Practice details'));
+    expect(reopened.getByText(/10°.*0.15×.*starting limits/)).toBeVisible();
+    fireEvent.keyDown(progress, { key: 'Escape' });
     expect(progress).toHaveFocus();
     expect(progress).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('shows why the hint and misconception appeared and clears them on a pass', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Progress \d+%/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tutor' }));
     const tutor = within(screen.getByRole('region', { name: 'Tutor' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Challenges' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Challenge' }), {
@@ -537,6 +532,7 @@ describe('App studio composition', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Sphere' }));
     const check = screen.getByRole('button', { name: 'Check' });
     fireEvent.click(check);
+    fireEvent.click(tutor.getByText('Practice details'));
     expect(tutor.getByRole('heading', { name: 'Hint 1 of 3' })).toBeVisible();
     expect(tutor.getByText('From your latest failed check in this challenge.')).toBeVisible();
 
@@ -562,19 +558,19 @@ describe('App studio composition', () => {
     const dispatch = vi.spyOn(store, 'dispatch');
     const callbacks = mockRenderer.mount.mock.lastCall?.[1];
     expect(store.getState().sweep.playing).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Play sweep' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Animate light' }));
     act(() => callbacks?.onSweepTick(59.25));
-    fireEvent.click(screen.getByRole('button', { name: 'Pause sweep' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pause animation' }));
     expect(dispatch).toHaveBeenLastCalledWith({ type: 'pauseSweep', azimuthDeg: 59.25 });
-    fireEvent.click(screen.getByRole('button', { name: 'Play sweep' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Animate light' }));
     fireEvent.change(screen.getByRole('slider', { name: 'Height' }), {
       target: { value: '50' },
     });
-    expect(screen.getByRole('button', { name: 'Play sweep' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Animate light' })).toBeVisible();
     expect(store.getState().sweep.playing).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Play sweep' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Animate light' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Challenges' }));
-    expect(screen.queryByRole('button', { name: /sweep/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /animation/ })).not.toBeInTheDocument();
     expect(store.getState().sweep.playing).toBe(false);
   });
 });

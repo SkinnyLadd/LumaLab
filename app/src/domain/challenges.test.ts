@@ -20,7 +20,7 @@ describe('shadow target check', () => {
     const miss = check(initial, DEFAULT_TOLERANCE);
     expect(miss.passed).toBe(false);
     expect(miss.feedback).toMatch(
-      /m from the middle of the ring.*Increase azimuth by 155°.*Decrease elevation by 5°/,
+      /m from the middle of the ring.*Increase Direction by 155°.*Decrease Height by 5°/,
     );
   });
 
@@ -71,9 +71,9 @@ describe('reference light check', () => {
   });
 
   it.each([
-    [{ azimuthDeg: 289.99 }, 'Increase azimuth by 10.01°.'],
-    [{ elevationDeg: 40.01 }, 'Decrease elevation by 10.01°.'],
-    [{ intensity: 1.56 }, 'Decrease intensity by 0.16×.'],
+    [{ azimuthDeg: 289.99 }, 'Increase Direction by 10.01°.'],
+    [{ elevationDeg: 40.01 }, 'Decrease Height by 10.01°.'],
+    [{ intensity: 1.56 }, 'Decrease Brightness by 0.16×.'],
   ])('reports the value beyond tolerance for %o', (adjusted, feedback) => {
     expect(
       check(

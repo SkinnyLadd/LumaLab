@@ -11,6 +11,7 @@ const selectPlaying = (state: StudioState) => state.sweep.playing;
 
 export function StudioStatus() {
   const light = useStudio(selectLight);
+  const preview = useStudio((state) => state.referencePreview);
   const selectedId = useStudio(selectObjectId);
   const playing = useStudio(selectPlaying);
   const cue = useStudio(selectCueLabel);
@@ -23,13 +24,19 @@ export function StudioStatus() {
 
   const { azimuthDeg, elevationDeg, intensity } = announced.light;
   return (
-    <div className="studio-status" aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
-      <p aria-atomic="true">
-        Selection {objectName(announced.selectedId)}. Azimuth{' '}
-        {formatLightValue('azimuthDeg', azimuthDeg)}
-        °, elevation {formatLightValue('elevationDeg', elevationDeg)}°, intensity{' '}
-        {formatLightValue('intensity', intensity)}×.
-      </p>
+    <div
+      className="studio-status sr-only"
+      aria-live={playing ? 'off' : 'polite'}
+      aria-atomic="true"
+    >
+      {!preview && (
+        <p aria-atomic="true">
+          Selection {objectName(announced.selectedId)}. Direction{' '}
+          {formatLightValue('azimuthDeg', azimuthDeg)}
+          °, Height {formatLightValue('elevationDeg', elevationDeg)}°, Brightness{' '}
+          {formatLightValue('intensity', intensity)}×.
+        </p>
+      )}
       {/* This separate live-region child changes only when the cue text does. */}
       <span className="sr-only" aria-atomic="true">
         {cue}

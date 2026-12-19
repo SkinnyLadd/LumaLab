@@ -30,7 +30,15 @@ const cube = plotPosition(SCENE_OBJECTS.cube.centre, OBJECT_SCALE);
 const knot = plotPosition(SCENE_OBJECTS.torusKnot.centre, OBJECT_SCALE);
 const cubeSize = SCENE_OBJECTS.cube.edge * OBJECT_SCALE;
 
-export function LightingPlot({ store, guided }: { store: StudioStore; guided?: boolean }) {
+export function LightingPlot({
+  store,
+  guided,
+  yaw = 0,
+}: {
+  yaw?: number;
+  store: StudioStore;
+  guided?: boolean;
+}) {
   const light = useStudio((state) => state.light);
   const disabled = useStudio((state) => state.referencePreview);
   const activePointer = useRef<number | null>(null);
@@ -69,7 +77,7 @@ export function LightingPlot({ store, guided }: { store: StudioStore; guided?: b
     const z = event.clientY - (rect.top + rect.height / 2);
     if (Math.hypot(x, z) < 1) return;
     // Invert lightPosition's horizontal projection, measuring from +Z.
-    setAzimuth(normaliseAzimuth(Math.round(Math.atan2(x, z) * (180 / Math.PI))));
+    setAzimuth(normaliseAzimuth(Math.round(Math.atan2(x, z) * (180 / Math.PI) + yaw)));
   }
 
   return (
@@ -102,32 +110,36 @@ export function LightingPlot({ store, guided }: { store: StudioStore; guided?: b
       >
         <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
           <circle className="plot-ring" cx={CENTRE} cy={CENTRE} r={RING_RADIUS} />
-          <path
-            className="plot-beam"
-            d={`M${lamp.x} ${lamp.y} L${CENTRE - beamX} ${CENTRE + beamY} L${CENTRE + beamX} ${CENTRE - beamY} Z`}
-          />
-          <circle
-            className="plot-sphere"
-            cx={sphere.x}
-            cy={sphere.y}
-            r={SCENE_OBJECTS.sphere.radius * OBJECT_SCALE}
-          />
-          <rect
-            className="plot-cube"
-            x={cube.x - cubeSize / 2}
-            y={cube.y - cubeSize / 2}
-            width={cubeSize}
-            height={cubeSize}
-            rx={2}
-          />
-          <circle className="plot-knot" cx={knot.x} cy={knot.y} r={7} />
-          <circle className="plot-glow" cx={lamp.x} cy={lamp.y} r={15} />
-          <circle className="plot-lamp" cx={lamp.x} cy={lamp.y} r={6} />
+          {/* SVG y points down, so a positive rotation subtracts camera yaw from world direction. */}
+          <g transform={`rotate(${yaw} ${CENTRE} ${CENTRE})`}>
+            <path
+              className="plot-beam"
+              d={`M${lamp.x} ${lamp.y} L${CENTRE - beamX} ${CENTRE + beamY} L${CENTRE + beamX} ${CENTRE - beamY} Z`}
+            />
+            <circle
+              className="plot-sphere"
+              cx={sphere.x}
+              cy={sphere.y}
+              r={SCENE_OBJECTS.sphere.radius * OBJECT_SCALE}
+            />
+            <rect
+              className="plot-cube"
+              x={cube.x - cubeSize / 2}
+              y={cube.y - cubeSize / 2}
+              width={cubeSize}
+              height={cubeSize}
+              rx={2}
+            />
+            <circle className="plot-knot" cx={knot.x} cy={knot.y} r={7} />
+            <circle className="plot-glow" cx={lamp.x} cy={lamp.y} r={15} />
+            <circle className="plot-lamp" cx={lamp.x} cy={lamp.y} r={6} />
+          </g>
         </svg>
       </div>
-      <span className="plot-front">Front</span>
+      <span className="plot-front">Camera</span>
       <span className="sr-only" id="plot-instructions">
-        View from above. Front is 0 degrees. Click or tap the ring, or use the arrow keys.
+        View from above. The camera side is at the bottom. Click or tap the ring, or use the arrow
+        keys.
       </span>
       <p className="light-readout">
         Direction <span>{value}°</span>

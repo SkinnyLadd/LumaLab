@@ -20,10 +20,10 @@ export function SweepControl({ store }: { store: StudioStore }) {
   return (
     <div className="sweep-control">
       <button type="button" onClick={toggleSweep} aria-describedby="sweep-description">
-        {playing ? 'Pause sweep' : 'Play sweep'}
+        {playing ? 'Pause animation' : 'Animate light'}
       </button>
       <p id="sweep-description" className="sr-only">
-        The light only starts sweeping when you press Play.
+        Manual light edits pause the animation.
       </p>
     </div>
   );

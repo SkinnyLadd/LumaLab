@@ -117,6 +117,7 @@ describe('tutor commands', () => {
     const forgotten = reduce(loaded, { type: 'tutorForget' }, NOW);
     expect(forgotten).toEqual({
       ...loaded,
+      challengeResult: null,
       tutor: { ...INITIAL_TUTOR_STATE, lastActivityAt: NOW },
     });
   });
@@ -127,7 +128,8 @@ describe('studio commands', () => {
     expect(initial).toMatchObject({
       mode: 'explore',
       challengeId: null,
-      selectedObjectId: null,
+      selectedObjectId: 'sphere',
+      exploreSnapshot: null,
       light: { azimuthDeg: 45, elevationDeg: 45, intensity: 1, type: 'spot' },
       surfaces: {
         sphere: { shading: 'phong', finish: 'glossy' },
@@ -145,7 +147,10 @@ describe('studio commands', () => {
   it('selects and deselects an object', () => {
     const selected = reduce(initial, { type: 'selectObject', id: 'cube' }, NOW);
     expect(selected).toEqual({ ...initial, selectedObjectId: 'cube' });
-    expect(reduce(selected, { type: 'selectObject', id: null }, NOW)).toEqual(initial);
+    expect(reduce(selected, { type: 'selectObject', id: null }, NOW)).toEqual({
+      ...initial,
+      selectedObjectId: null,
+    });
   });
 
   it('changes only the named surface and preserves its other property', () => {
@@ -330,6 +335,7 @@ describe('challenge modes', () => {
     expect(next).toEqual({
       ...matchLight,
       ...CHALLENGE_SETUPS.reproduceSurface.start,
+      selectedObjectId: 'sphere',
       challengeId: 'reproduceSurface',
       challengeResult: null,
       referencePreview: false,
@@ -338,7 +344,37 @@ describe('challenge modes', () => {
     });
   });
 
-  it('keeps the current light and surfaces when returning to Explore', () => {
+  it('restores Explore settings once across multiple challenges without resuming animation', () => {
+    const saved = {
+      ...initial,
+      selectedObjectId: 'cube' as const,
+      light: { ...initial.light, intensity: 1.9 },
+      surfaces: {
+        ...initial.surfaces,
+        cube: { ...initial.surfaces.cube, finish: 'matte' as const },
+      },
+    };
+    const first = reduce(
+      saved,
+      { type: 'setMode', mode: 'challenge', challengeId: 'shadowTarget' },
+      NOW,
+    );
+    const second = reduce(
+      first,
+      { type: 'setMode', mode: 'challenge', challengeId: 'reproduceSurface' },
+      NOW,
+    );
+    expect(second.selectedObjectId).toBe('sphere');
+    expect(reduce(second, { type: 'setMode', mode: 'explore' }, NOW)).toMatchObject({
+      light: saved.light,
+      surfaces: saved.surfaces,
+      selectedObjectId: 'cube',
+      exploreSnapshot: null,
+      sweep: { playing: false },
+    });
+  });
+
+  it('keeps current settings if no Explore snapshot exists', () => {
     const next = reduce(matchLight, { type: 'setMode', mode: 'explore' }, NOW);
     expect(next).toEqual({
       ...matchLight,
@@ -380,6 +416,8 @@ describe('challenge modes', () => {
     expect(next).toEqual({
       ...matchLight,
       ...CHALLENGE_SETUPS.matchLight.start,
+      selectedObjectId: 'sphere',
+      referencePreview: false,
       challengeResult: null,
       tutor: { ...matchLight.tutor, lastActivityAt: NOW, resets: [NOW] },
     });

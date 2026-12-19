@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type { Command } from '../domain/commands';
 import type { StudioState } from '../domain/state';
 import { useStudio } from '../store/useStudio';
@@ -31,71 +31,76 @@ export function SurfaceControls({
   const surface = useStudio(selectSurface);
   const showingReference = useStudio(selectPreview);
   const groupId = useId();
+  const [hover, setHover] = useState<string | null>(null);
 
   return (
-    <fieldset
-      className="surface-controls"
-      disabled={showingReference}
-      aria-describedby={showingReference ? 'surface-preview-description' : undefined}
-    >
+    <fieldset className="surface-controls" disabled={showingReference || !id}>
       <legend className="sr-only">Surface</legend>
-      {showingReference && (
-        <p id="surface-preview-description" className="panel-note">
-          Showing the reference. Switch back to Current to edit.
+      {!id && <p className="surface-description">Choose an object to edit.</p>}
+      <fieldset>
+        <legend>Shading</legend>
+        <div className="segments" data-cued={cueControls?.includes('shading') || undefined}>
+          {SHADING_CHOICES.map(({ value, label, description }) => (
+            <label
+              className="object-option"
+              key={value}
+              onMouseEnter={() => setHover(value)}
+              onMouseLeave={() => setHover(null)}
+            >
+              <input
+                type="radio"
+                name={`${groupId}-shading`}
+                value={value}
+                onFocus={() => setHover(null)}
+                checked={surface?.shading === value}
+                aria-labelledby={`${groupId}-${value}`}
+                aria-describedby={`${groupId}-${value}-description`}
+                onChange={() => id && dispatch({ type: 'setShading', id, shading: value })}
+              />
+              <span id={`${groupId}-${value}`}>{label}</span>
+              <span id={`${groupId}-${value}-description`} className="sr-only">
+                {description}
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="surface-description">
+          {SHADING_CHOICES.find((o) => o.value === hover)?.description ??
+            SHADING_CHOICES.find((o) => o.value === surface?.shading)?.description}
         </p>
-      )}
-      {id === null || surface === null ? (
-        !showingReference && (
-          <p className="surface-description">Select an object to change its surface</p>
-        )
-      ) : (
-        <>
-          <fieldset>
-            <legend>Shading</legend>
-            <div className="segments" data-cued={cueControls?.includes('shading') || undefined}>
-              {SHADING_CHOICES.map(({ value, label, description }) => (
-                <label className="object-option" key={value}>
-                  <input
-                    type="radio"
-                    name={`${groupId}-shading`}
-                    value={value}
-                    checked={surface.shading === value}
-                    aria-labelledby={`${groupId}-${value}`}
-                    aria-describedby={`${groupId}-${value}-description`}
-                    onChange={() => dispatch({ type: 'setShading', id, shading: value })}
-                  />
-                  <span id={`${groupId}-${value}`}>{label}</span>
-                  <span id={`${groupId}-${value}-description`} className="sr-only">
-                    {description}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend>Finish</legend>
-            <div className="segments" data-cued={cueControls?.includes('finish') || undefined}>
-              {FINISH_CHOICES.map(({ value, label, description }) => (
-                <label className="object-option" key={value}>
-                  <input
-                    type="radio"
-                    name={`${groupId}-finish`}
-                    value={value}
-                    checked={surface.finish === value}
-                    aria-labelledby={`${groupId}-${value}`}
-                    aria-describedby={`${groupId}-${value}-description`}
-                    onChange={() => dispatch({ type: 'setFinish', id, finish: value })}
-                  />
-                  <span id={`${groupId}-${value}`}>{label}</span>
-                  <span id={`${groupId}-${value}-description`} className="sr-only">
-                    {description}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </>
-      )}
+      </fieldset>
+      <fieldset>
+        <legend>Finish</legend>
+        <div className="segments" data-cued={cueControls?.includes('finish') || undefined}>
+          {FINISH_CHOICES.map(({ value, label, description }) => (
+            <label
+              className="object-option"
+              key={value}
+              onMouseEnter={() => setHover(value)}
+              onMouseLeave={() => setHover(null)}
+            >
+              <input
+                type="radio"
+                name={`${groupId}-finish`}
+                value={value}
+                onFocus={() => setHover(null)}
+                checked={surface?.finish === value}
+                aria-labelledby={`${groupId}-${value}`}
+                aria-describedby={`${groupId}-${value}-description`}
+                onChange={() => id && dispatch({ type: 'setFinish', id, finish: value })}
+              />
+              <span id={`${groupId}-${value}`}>{label}</span>
+              <span id={`${groupId}-${value}-description`} className="sr-only">
+                {description}
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="surface-description">
+          {FINISH_CHOICES.find((o) => o.value === hover)?.description ??
+            FINISH_CHOICES.find((o) => o.value === surface?.finish)?.description}
+        </p>
+      </fieldset>
     </fieldset>
   );
 }

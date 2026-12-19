@@ -11,16 +11,22 @@ function firstVisit() {
   }
 }
 
-export function Onboarding({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
+export function Onboarding({
+  onOpenChange,
+  onStop,
+}: {
+  onStop?: (() => void) | undefined;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const [showOnFirstVisit] = useState(firstVisit);
   const guide = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
+  const start = useRef<HTMLButtonElement>(null);
 
   const openGuide = useCallback(() => {
     onOpenChange?.(true);
     dialog.current?.showModal();
-    title.current?.focus();
+    start.current?.focus();
   }, [onOpenChange]);
 
   useEffect(() => {
@@ -59,31 +65,31 @@ export function Onboarding({ onOpenChange }: { onOpenChange?: (open: boolean) =>
           dismiss();
         }}
       >
-        <h2 ref={title} id="guide-title" tabIndex={-1}>
-          Studio guide
-        </h2>
+        <h2 id="guide-title">Studio guide</h2>
         <ol className="guide-steps" aria-label="Guide steps">
-          <li>
-            <strong>Move the lamp.</strong> Tap or drag the ring, or focus it and use the arrow
-            keys. Try the Height and Brightness faders to see what changes.
-          </li>
-          <li>
-            <strong>Change a surface.</strong> Pick an object in the scene or under Surface, then
-            change its shading or finish.
-          </li>
-          <li>
-            <strong>Try a challenge.</strong> Choose Challenges, follow the prompt and press Check
-            for feedback.
-          </li>
+          <li>Drag the scene to orbit. Move the light with Direction.</li>
+          <li>Pick an object to edit its surface.</li>
+          <li>Choose a challenge and press Check.</li>
         </ol>
-        <p>
-          <strong>Try hand control.</strong> Turn on the camera under Light. Pinch to grip the lamp,
-          move your hand, then release to hold its position. You can switch off and use the sliders
-          or keyboard anytime.
-        </p>
+        <details>
+          <summary>Light and hand controls</summary>
+          <p>
+            Direction (azimuth) turns the lamp. Height (elevation) raises it. Brightness controls
+            intensity. Sun casts parallel rays. Scroll over the scene to zoom.
+          </p>
+          <p>
+            For optional hand control, enable the camera, calibrate or use defaults, then pinch,
+            move and release.
+          </p>
+        </details>
         <Shortcuts />
-        <button className="primary" type="button" onClick={dismiss}>
-          Start exploring
+        {onStop && (
+          <button type="button" onClick={onStop}>
+            Stop camera
+          </button>
+        )}
+        <button ref={start} className="primary" type="button" onClick={dismiss}>
+          {showOnFirstVisit ? 'Start exploring' : 'Close guide'}
         </button>
       </dialog>
     </>

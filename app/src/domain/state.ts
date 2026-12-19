@@ -23,6 +23,7 @@ export interface SurfaceState {
 
 export interface StudioState {
   mode: Mode;
+  exploreSnapshot: Pick<StudioState, 'light' | 'surfaces' | 'selectedObjectId'> | null;
   challengeId: ChallengeId | null;
   selectedObjectId: ObjectId | null;
   light: LightState;

@@ -4,7 +4,8 @@ import type { StudioState } from './state';
 export const INITIAL_STUDIO_STATE: StudioState = {
   mode: 'explore',
   challengeId: null,
-  selectedObjectId: null,
+  selectedObjectId: 'sphere',
+  exploreSnapshot: null,
   light: { azimuthDeg: 45, elevationDeg: 45, intensity: 1, type: 'spot' },
   surfaces: {
     sphere: { shading: 'phong', finish: 'glossy' },

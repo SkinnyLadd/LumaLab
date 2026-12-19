@@ -59,7 +59,7 @@ export function intensityForDirection(
   return {
     id: 'intensity-for-direction',
     explanation:
-      'You changed brightness while it was already in range and the direction was still off. Use azimuth and elevation to move the highlights and shadows.',
+      'You changed brightness while it was already in range and the direction was still off. Use Direction and Height to move the highlights and shadows.',
   };
 }
 

@@ -32,8 +32,10 @@ type Fader = (typeof FADERS)[number]['key'];
 export function LightControls({
   store,
   cueControls,
+  yaw,
 }: {
   store: StudioStore;
+  yaw?: number;
   cueControls?: readonly LightControl[] | undefined;
 }) {
   const light = useStudio((state) => state.light);
@@ -61,19 +63,15 @@ export function LightControls({
   }
 
   return (
-    <fieldset
-      className="light-controls"
-      disabled={showingReference}
-      aria-describedby={showingReference ? 'light-preview-description' : undefined}
-    >
+    <fieldset className="light-controls" disabled={showingReference}>
       <legend className="sr-only">Light direction and strength</legend>
-      {showingReference && (
-        <p id="light-preview-description" className="panel-note">
-          Showing the reference. Switch back to Current to edit.
-        </p>
-      )}
+
       <div className="light-adjustments">
-        <LightingPlot store={store} guided={cueControls?.includes('direction') ?? false} />
+        <LightingPlot
+          yaw={yaw ?? 0}
+          store={store}
+          guided={cueControls?.includes('direction') ?? false}
+        />
         {FADERS.map(({ key, control, label, unit, min, max, step, nudge }) => {
           const value = formatLightValue(key, light[key]);
           return (

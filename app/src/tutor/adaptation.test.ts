@@ -39,7 +39,7 @@ describe('learner model', () => {
     const mastery = { direction: 0.6, intensity: 0.02, specular: 0.25, shading: 0.45 };
     expect(recommendChallenge(mastery, null)).toEqual({
       challengeId: 'matchLight',
-      reason: expect.stringContaining('31% for direction and intensity'),
+      reason: expect.stringContaining('31% for direction and brightness'),
     });
     expect(recommendChallenge(mastery, 'matchLight')).toEqual({
       challengeId: 'reproduceSurface',
@@ -49,7 +49,7 @@ describe('learner model', () => {
 });
 
 describe('hint ladder', () => {
-  it('escalates from the concept to qualitative direction to the check feedback', () => {
+  it('escalates from the concept to qualitative direction to an in-scene cue', () => {
     const challengeId = 'shadowTarget';
     const result = CHALLENGES[challengeId].check(INITIAL_STUDIO_STATE, DEFAULT_TOLERANCE);
     const attempt: Attempt = {
@@ -61,8 +61,8 @@ describe('hint ladder', () => {
       hintLevel: 0,
     };
     expect(hintFor(attempt)).toBe('Shadows fall on the side opposite the light.');
-    expect(hintFor({ ...attempt, hintLevel: 1 })).toContain('Lower the light.');
-    expect(hintFor({ ...attempt, hintLevel: 2 })).toBe(result.feedback);
+    expect(hintFor({ ...attempt, hintLevel: 1 })).toContain('Decrease Height.');
+    expect(hintFor({ ...attempt, hintLevel: 2 })).toContain('dashed ray');
     const levels = [0, 1, 2] as const;
     expect(levels.map((level) => nextHintLevel(level, false))).toEqual([1, 2, 2]);
     expect(levels.map((level) => nextHintLevel(level, true))).toEqual([0, 0, 0]);
