@@ -52,7 +52,7 @@ test('loads both production pages and checks a studio challenge with only the pr
   await expect.poll(async () => Number(await canvas.getAttribute('width'))).toBeGreaterThan(300);
   await page.getByRole('radio', { name: 'Challenges' }).check();
   await page.getByRole('button', { name: 'Check', exact: true }).click();
-  await expect(page.getByRole('status', { name: 'Challenge result' })).toContainText('Failed');
+  await expect(page.getByRole('status', { name: 'Challenge result' })).toContainText('Try again');
   await expectLocalFonts();
   expect(remoteRequests).toEqual([]);
   expect(errors).toEqual([]);

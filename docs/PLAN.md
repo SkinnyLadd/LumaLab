@@ -149,6 +149,17 @@ The [T5b-1 retest](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-
 
 **Feature freeze** after T11.
 
+### UX — Studio usability and landing page
+
+Ahsan approved the post-freeze usability plan on 2026-12-20, after T5b-2. One PR covers the fixed workspace, challenge and tutor flow, camera-relative lighting plot, gesture cancellation, session-only Explore restore, navigation and a shorter landing page with a local render. This supersedes the T8b and T10 presentation requirements. Preserve grading, the adaptive model, camera-free controls and local-only operation. Verify the short laptop viewport, keyboard and narrow reflow alongside all three challenges.
+
+#### Deferred ideas for possible future work
+
+These are outside the exception. Neither is scheduled.
+
+- **Drag the lamp in the 3D scene.** Revisit if users still try to grab the marker after the dial and orbit guidance changes. Limit picking to the marker, prevent competing orbit input, handle pointer cancellation and keep equivalent keyboard and dial controls.
+- **Interactive landing preview.** Revisit if a static render fails to communicate what students can change. A keyboard-accessible range could step through locally rendered lighting positions. Preserve reduced motion and keep three.js and camera assets off the landing page.
+
 ### T9 — Evaluation kit + report/demo docs (Claude)
 
 Usability script, consent text, task sheet, results template, report outline with CLO traceability, attribution list, demo script.

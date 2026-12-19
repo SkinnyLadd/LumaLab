@@ -3,7 +3,7 @@ import type { Attempt, HintLevel } from './types';
 
 const CONCEPT_HINTS: Record<ChallengeId, string> = {
   shadowTarget: 'Shadows fall on the side opposite the light.',
-  matchLight: 'Light direction moves the highlights and shadows. Intensity changes brightness.',
+  matchLight: 'Direction and Height move shadows. Brightness changes their contrast.',
   reproduceSurface: 'Shading affects how light varies across a surface. Finish controls its shine.',
 };
 
@@ -16,15 +16,24 @@ function directionHint(azimuth: number, elevation: number): string[] {
   const directions: string[] = [];
   if (azimuth !== 0) {
     const action = azimuth > 0 ? 'Increase' : 'Decrease';
-    directions.push(`${action} azimuth to move the light around the scene.`);
+    directions.push(`${action} Direction.`);
   }
-  if (elevation !== 0) directions.push(elevation > 0 ? 'Raise the light.' : 'Lower the light.');
+  if (elevation !== 0) directions.push(elevation > 0 ? 'Increase Height.' : 'Decrease Height.');
   return directions;
 }
 
 export function hintFor({ challengeId, result, hintLevel }: Attempt): string {
   if (hintLevel === 0) return CONCEPT_HINTS[challengeId];
-  if (hintLevel === 2) return result.feedback;
+  if (hintLevel === 2) {
+    switch (challengeId) {
+      case 'shadowTarget':
+        return 'Follow the dashed ray to the ring.';
+      case 'matchLight':
+        return 'Use the highlighted controls to match the ghost lamp.';
+      case 'reproduceSurface':
+        return 'Compare the highlighted sphere’s faces and shine.';
+    }
+  }
   const metrics = result.metrics;
   const { azimuthErrorDeg = 0, elevationErrorDeg = 0, intensityError = 0 } = metrics;
   switch (challengeId) {

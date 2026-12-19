@@ -11,19 +11,19 @@ export function Shortcuts() {
           <span>
             <kbd>←</kbd> <kbd>→</kbd>
           </span>{' '}
-          Adjust azimuth by 5°
+          Adjust Direction by 5°
         </li>
         <li>
           <span>
             <kbd>↑</kbd> <kbd>↓</kbd>
           </span>{' '}
-          Adjust elevation by 5°
+          Adjust Height by 5°
         </li>
         <li>
           <span>
             <kbd>+</kbd> <kbd>−</kbd>
           </span>{' '}
-          Adjust intensity by 0.1×
+          Adjust Brightness by 0.1×
         </li>
         <li>
           <span>

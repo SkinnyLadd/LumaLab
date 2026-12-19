@@ -13,7 +13,7 @@ test('offers a persistent Shadow target teaching cue after the second failure an
   await page.getByRole('button', { name: 'Start exploring' }).click();
   await expect(page.getByRole('img', { name: /lit by a movable light/ })).toBeVisible();
   await page.getByRole('radio', { name: 'Challenges' }).check();
-  const light = page.getByRole('region', { name: 'Light', exact: true });
+  const light = page.getByRole('tabpanel', { name: 'Light', exact: true });
   const label = light.getByText('Try turning the lamp', { exact: true });
   const result = page.getByRole('status', { name: 'Challenge result' });
   const check = page.getByRole('button', { name: 'Check', exact: true });

@@ -22,11 +22,21 @@ Only observed facts. Update in every PR.
 - Known nit: when the first-visit guide opens, its heading shows a focus rectangle (programmatic focus).
 - Tooling flake: on Windows, moon twice reported "Failed to kill child process" and failed a task (`app:test` once, `app:build` once). Both passed on an immediate re-run, and the same commands run directly passed. CI on Linux has not shown it.
 - **T5b-1.1 — Pinch reliability** merged in [PR #17](https://github.com/SkinnyLadd/LumaLab/pull/17) at `a7bed17`. Its real-camera retest is pending.
-- **T5b-2 — Studio hand control** implemented on the feature branch. On 2026-12-20 Ahsan approved an exception to the gesture gate and freeze. The earlier [Legion results](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-7871708457) and [decision to cancel](https://github.com/SkinnyLadd/LumaLab/issues/14#issuecomment-7871713412) remain part of the record.
+- **T5b-2 — Studio hand control** merged in PR #18. On 2026-12-20 Ahsan approved an exception to the gesture gate and freeze. The earlier [Legion results](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-7871708457) and [decision to cancel](https://github.com/SkinnyLadd/LumaLab/issues/14#issuecomment-7871713412) remain part of the record.
+
+## UX — Studio usability and landing page
+
+Ahsan approved this post-freeze ticket on 2026-12-20. The implementation keeps the scene, task, first hint and settings together on desktop. Choose Light or Surface to edit, use the camera-relative Direction dial, compare in Reference and return to Current to check. The sphere starts selected. The in-memory Explore snapshot survives switching tasks. Tutor shows estimated mastery and confirms resets. All task entry paths use the gesture controller. The landing page shows a local capture of the project's own renderer. The two deferred interactions and their review criteria are in [PLAN.md](PLAN.md#deferred-ideas-for-possible-future-work).
+
+- **Local checks.** `$env:VITEST_MAX_WORKERS='4'` followed by `moon run app:check` passed lint, formatting, typechecking, build and 307 unit/component tests. The first unrestricted run had worker startup timeouts.
+- **Browser checks.** `moon run app:e2e -- --workers=2` passed 18 Chromium journeys. They cover all challenges, camera-free operation, orbit/reset, layout bounds, simulated grips, the real local tracking runtime with a fake camera, offline requests and navigation. The retired illustration and scroll tests were replaced by render, home and workspace checks.
+- **Visual inspection.** Headless Chromium with software WebGL. At 1280×600 the Surface choices and pass explanation fit alongside the scene. At 1366×650 the third hint and help actions fit. At 320 and 390 px the compact picker and help actions remain reachable. Very short windows allow document scrolling.
+- **Open verification.** Real webcam reliability, physical T480 and Legion performance, screen readers, browser zoom at 200% and participant outcomes remain unverified. Recheck on the evaluation machines before T9. This work does not change the historical gesture gate result.
+- **Attribution.** Codex implemented and tested these changes using the local walkthrough and Claude's supplied review. The landing image was captured from the existing LumaLab scene with no webcam input.
 
 ## T5b-2 — Optional studio hand control
 
-Open `/studio/` and turn on **Hand control (camera)** under Light. Choose calibration or defaults. An open hand arms the grip. Pinch and move the palm to change direction and height. Opening the fingers holds the lamp in place. The practice tip can be skipped. Manual light input releases a grip, and the Guide and reference preview suspend control. Disabling hand control or hiding the page ends the camera session. The proposal anticipated adapting calibration across visits. The implemented thresholds last only for the current session.
+Open `/studio/` and open **Hand control** below the tabs and choose **Enable camera**. Choose calibration or defaults. An open hand arms the grip. Pinch and move the palm to change direction and height. Opening the fingers holds the lamp in place. The practice tip can be skipped. Manual light input releases a grip, and Guide, Tutor and the reference preview suspend control. Disabling hand control or hiding the page ends the camera session. The proposal anticipated adapting calibration across visits. The implemented thresholds last only for the current session.
 
 ### Automated verification
 

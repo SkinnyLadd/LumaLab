@@ -13,7 +13,8 @@ test('explore with the object list, light controls, and a keyboard shortcut', as
   const cube = page.getByRole('radio', { name: 'Cube' });
   await cube.check();
   await expect(cube).toBeChecked();
-  await expect(page.getByRole('figure')).toContainText('Selected: Cube');
+  await expect(page.getByRole('tab', { name: 'Surface' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Light' }).click();
 
   const azimuth = page.getByRole('slider', { name: 'Lamp direction' });
   const elevation = page.getByRole('slider', { name: 'Height' });
@@ -24,7 +25,7 @@ test('explore with the object list, light controls, and a keyboard shortcut', as
   await expect(azimuth).not.toHaveAttribute('aria-valuenow', '45');
   const azimuthAfterClick = Number(await azimuth.getAttribute('aria-valuenow'));
 
-  await page.getByRole('heading', { name: 'LumaLab.' }).click();
+  await page.locator('#scene').focus();
   await page.keyboard.press('ArrowRight');
   const azimuthAfterKey = String((azimuthAfterClick + 5) % 360);
   await expect(azimuth).toHaveAttribute('aria-valuenow', azimuthAfterKey);
@@ -36,7 +37,7 @@ test('explore with the object list, light controls, and a keyboard shortcut', as
   await expect(elevation).toHaveValue('45');
   await expect(intensity).toHaveValue('1.1');
   await expect(page.locator('[aria-live="polite"]')).toHaveText(
-    `Selection Cube. Azimuth ${azimuthAfterKey}°, elevation 45°, intensity 1.10×.`,
+    `Selection Cube. Direction ${azimuthAfterKey}°, Height 45°, Brightness 1.10×.`,
   );
   expect(errors).toEqual([]);
 });

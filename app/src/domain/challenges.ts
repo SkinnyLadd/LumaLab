@@ -82,8 +82,8 @@ function checkShadow({ light }: StudioState): ChallengeResult {
       ? 'The sphere’s shadow misses the ground.'
       : `The shadow centre is ${distance.toFixed(2)} m from the middle of the ring.`;
   const directions = [
-    Math.abs(azimuthErrorDeg) >= 0.5 ? adjustment('azimuth', azimuthErrorDeg, '°') : '',
-    Math.abs(elevationErrorDeg) >= 0.5 ? adjustment('elevation', elevationErrorDeg, '°') : '',
+    Math.abs(azimuthErrorDeg) >= 0.5 ? adjustment('Direction', azimuthErrorDeg, '°') : '',
+    Math.abs(elevationErrorDeg) >= 0.5 ? adjustment('Height', elevationErrorDeg, '°') : '',
   ].filter(Boolean);
   return { passed: false, metrics, feedback: [location, ...directions].join(' ') };
 }
@@ -107,19 +107,19 @@ function checkLight({ light }: StudioState, tolerance: Tolerance): ChallengeResu
   };
   const feedback: string[] = [];
   if (!azimuthMatches) {
-    feedback.push(adjustment('azimuth', azimuthErrorDeg, '°'));
+    feedback.push(adjustment('Direction', azimuthErrorDeg, '°'));
   }
   if (!elevationMatches) {
-    feedback.push(adjustment('elevation', elevationErrorDeg, '°'));
+    feedback.push(adjustment('Height', elevationErrorDeg, '°'));
   }
   if (!intensityMatches) {
-    feedback.push(adjustment('intensity', intensityError, '×'));
+    feedback.push(adjustment('Brightness', intensityError, '×'));
   }
   return {
     passed: feedback.length === 0,
     metrics,
     feedback:
-      feedback.join(' ') || 'Azimuth, elevation, and intensity are within the reference limits.',
+      feedback.join(' ') || 'Direction, Height and Brightness are within the reference limits.',
   };
 }
 
@@ -146,22 +146,19 @@ export const CHALLENGES: Record<ChallengeId, ChallengeDef> = {
   shadowTarget: {
     ...CHALLENGE_SETUPS.shadowTarget,
     title: 'Shadow target',
-    instructions:
-      'Adjust azimuth and elevation to move the sphere’s shadow. The challenge passes when the centre of the shadow is inside the ring on the ground.',
+    instructions: 'Move the centre of the sphere’s shadow into the ring.',
     check: checkShadow,
   },
   matchLight: {
     ...CHALLENGE_SETUPS.matchLight,
     title: 'Match the reference light',
-    instructions:
-      'Compare the scene with the reference. Adjust azimuth, elevation, and intensity until all three are close to the reference light.',
+    instructions: 'Match Direction, Height and Brightness to the reference.',
     check: checkLight,
   },
   reproduceSurface: {
     ...CHALLENGE_SETUPS.reproduceSurface,
     title: 'Reproduce the surface',
-    instructions:
-      'Compare the sphere with the reference. Change its shading and finish. Both settings must match the reference exactly.',
+    instructions: 'Match the sphere’s Shading and Finish to the reference.',
     check: checkSurface,
   },
 };

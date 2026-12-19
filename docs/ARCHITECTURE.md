@@ -37,13 +37,13 @@ Vite builds two HTML entries. Both paths work on the dev server and production p
 | `/` | `index.html` | `src/landing/main.tsx` |
 | `/studio/` | `studio/index.html` | `src/main.tsx` |
 
-The pages share React, local fonts and design tokens. The landing page uses SVG for the scroll-driven illustration. Only the studio loads the app composition and the separate three.js core and WebGL chunks.
+The pages share React, local fonts and design tokens. The landing page uses a local JPEG captured from the LumaLab scene. Only the studio loads the app composition and the separate three.js core and WebGL chunks.
 
 ### Source tree (`app/`)
 
 ```
 src/
-  landing/     landing page, styles and pure illustration maths
+  landing/     landing page, styles and local scene render
   domain/      pure: state types, defaults, commands, reducer, validation, geometry helpers, challenges + checks
   store/       tiny external store (subscribe/getState/dispatch) + React hook via useSyncExternalStore
   graphics/    StudioRenderer + scene, lights, materials, shading/ (GLSL), picking, camera, sweep
@@ -95,6 +95,7 @@ interface StudioState {
   mode: Mode;
   challengeId: ChallengeId | null; // non-null iff mode === 'challenge'
   selectedObjectId: ObjectId | null;
+  exploreSnapshot: Pick<StudioState, 'light' | 'surfaces' | 'selectedObjectId'> | null;
   light: LightState;
   surfaces: Record<ObjectId, SurfaceState>;
   referencePreview: boolean; // show the challenge reference instead of current; never mutates current
@@ -106,7 +107,7 @@ interface StudioState {
 }
 ```
 
-Defaults are in `src/domain/defaults.ts`. The studio starts in Explore with no selection, light azimuth 45°, elevation 45°, intensity 1, Spot, and Phong/Glossy on all surfaces. Tutor defaults are defined in §9.
+Defaults are in `src/domain/defaults.ts`. The studio starts in Explore with the sphere selected, light azimuth 45°, elevation 45°, intensity 1, Spot, and Phong/Glossy on all surfaces. Tutor defaults are defined in §9.
 
 **The renderer owns the 3D view** through OrbitControls. The store holds `viewResetToken`. Reset view never touches light or surfaces. The hand controller owns a separate webcam session.
 
@@ -143,9 +144,9 @@ type InputSource = 'ui' | 'keyboard' | 'gesture' | 'sweep';
 
 ### Mode semantics
 
-- `setMode { mode: 'challenge', challengeId }`: sets `mode`/`challengeId`, applies that challenge's `start` light and surfaces, clears `challengeResult`, sets `referencePreview` false and stops the sweep. Without `challengeId` it is a no-op.
-- `setMode { mode: 'explore' }`: `challengeId` null, `referencePreview` false, `challengeResult` null; light and surfaces are kept.
-- `setReferencePreview { on: true }` is ignored unless the active challenge has a `reference`. The UI locks light and surface controls and light shortcuts during preview. Object selection and `resetView` remain available.
+- `setMode { mode: 'challenge', challengeId }`: sets `mode`/`challengeId`, applies that challenge's `start` light and surfaces, clears `challengeResult`, sets `referencePreview` false and stops the sweep. Select the sphere on entry and on restart. Capture the Explore light, surfaces and selection only on the transition out of Explore. Without `challengeId` it is a no-op.
+- `setMode { mode: 'explore' }`: `challengeId` null, `referencePreview` false, `challengeResult` null. Restore and clear the in-memory Explore snapshot if present. Animation stays stopped.
+- `setReferencePreview { on: true }` is ignored unless the active challenge has a `reference`. The UI hides the setting values, locks light shortcuts and offers Back to Current in place of Check during preview. Object selection and `resetView` remain available.
 - `resetChallenge` and `checkChallenge` are no-ops in Explore mode. In Challenge mode, checking uses `toleranceFor` with the current mastery, stores the result, then records the attempt and updates the tutor.
 - `tutorLoad` applies valid concept mastery values to the tutor. `tutorForget` restores the tutor defaults.
 - `tutorTick`, `dismissHelp`, and `tutorRevealCorrection` have an effect only in Challenge mode. The app starts a 5 s tick interval when entering Challenge mode and clears it on exit or unmount. Dismiss sets the cooldown. Reveal checks the current work for feedback without recording an attempt.
@@ -153,7 +154,7 @@ type InputSource = 'ui' | 'keyboard' | 'gesture' | 'sweep';
 ### Arbitration rules (reducer-enforced)
 
 1. **Conventional light input** includes `setLightDirection`, `nudgeLight` and `setIntensity` from the UI or keyboard, plus `setLightType`. It stops the sweep and releases a grip. The studio routes conventional commands through the controller before reducing them. This also cancels an unfinished pinch when a fader is already at its limit and no store notification would fire.
-2. The reducer ignores gesture light commands unless engaged and outside reference preview. Opening the Guide or preview suspends pinching. Returning to the current view, changing modes or challenges, and restarting a challenge require fresh arming.
+2. The reducer ignores gesture light commands unless engaged and outside reference preview. Opening Guide, Tutor or Reference suspends pinching. All task entry paths including recommendations use gesture-aware dispatch. Returning to the current view, changing modes or challenges, and restarting a challenge require fresh arming.
 3. `setReferencePreview` never changes `light` or `surfaces`. Challenge checks always use the current state, never the reference.
 4. `resetChallenge` restores that challenge's documented start state (light + surfaces) and clears `challengeResult`; it does not touch the camera. `resetView` only increments `viewResetToken`.
 5. With `prefers-reduced-motion`, `playSweep` is still allowed when explicitly pressed, but never autoplays.
@@ -276,7 +277,7 @@ interface Attempt {
 
 - **Mastery (I1).** The tutor starts every concept at 0.2 with hint levels at 0, an empty log and no misconception. BKT uses `{ pInit 0.2, pLearn 0.15, pSlip 0.1, pGuess 0.2 }` per concept. Each check updates every concept of the active challenge, treating `correct` as `result.passed`. The posterior accounts for the observed result, then the learning transition adds a chance to learn from the attempt.
 - **Adaptive tolerance (I1).** When every concept of the active challenge has mastery ≥ 0.8, its light tolerances tighten from 10° / 0.15 to 5° / 0.08. `groundRadius` stays at the visible ring radius. `checkChallenge` uses `toleranceFor(tutor, challengeId)` before updating mastery. Match the reference light records which values were in range for that check in `result.metrics`. The Tutor shows the next check's limits and explains any mastery-driven tightening. The Check button uses those limits as its accessible description.
-- **Hint ladder (I1).** `hintLevel[challengeId]` is the level that the *next* failed check will show. On a failed check, the reducer records that level on the attempt (`Attempt.hintLevel`), then raises the stored level by 1, up to a maximum of 2. A pass resets it to 0. The panel shows the hint for the latest attempt at the level recorded on it, built from `result.metrics`, so the first failure shows level 0 and the second shows level 1. Level 0 gives the concept, for example "Shadows fall on the side opposite the light." Level 1 gives a qualitative direction, such as "Move the light further around to the left" or "Lower the light". Level 2 gives the exact correction, which is the check's own `feedback`.
+- **Hint ladder (I1).** `hintLevel[challengeId]` is the level that the *next* failed check will show. On a failed check, the reducer records that level on the attempt (`Attempt.hintLevel`), then raises the stored level by 1, up to a maximum of 2. A pass resets it to 0. The panel shows the hint for the latest attempt at the level recorded on it, built from `result.metrics`, so the first failure shows level 0 and the second shows level 1. Level 0 gives the concept, for example "Shadows fall on the side opposite the light." Level 1 gives a qualitative direction, such as "Move the light further around to the left" or "Lower the light". Level 2 directs attention to the in-scene cue. Show answer reveals the exact correction on request.
 - **Contextual teaching cues (T8c).** `cueFor(state)` selects guidance in an unsolved Challenge run when its latest check failed at recorded `hintLevel ≥ 1` or a new help offer is showing. A pass, Explore, and reference preview hide it. Returning to Current restores an eligible cue. `setMode` and `resetChallenge` mark any prior qualifying attempt and offer as the cue boundary, so the next cue needs a fresh qualifying check or offer. A new offer can use metrics from the last failed check for that challenge. Light and surface edits keep the cue and its control choices. The live ray follows the lamp. When an offer is the sole trigger, dismissing it hides the cue.
   - Shadow target draws a dashed Cue ray through the sphere centre to the checked shadow point, with a dot and a static soft halo around the Sun target ring. For a directional lamp, the ray through the sphere stays parallel to the lamp-to-origin direction. The larger absolute angular error picks direction or height. A tie or absent metrics picks direction.
   - Match the reference light shows a translucent lamp at the reference position and a faint dashed beam toward the scene centre. Its controls come from the recorded tolerance flags, with direction, height and brightness all cued before the first check. Reproduce the surface outlines the sphere and cues its mismatched shading or finish, with both cued before the first check.
@@ -287,16 +288,16 @@ interface Attempt {
   3. `shading-for-highlight` (reproduceSurface): two or more consecutive failed attempts changed the sphere's shading model while its finish stayed wrong. The explanation: highlight strength comes from finish, and shading changes how lighting is interpolated.
 - **Recommendation (I1).** Pick the challenge whose concepts have the lowest mean mastery, excluding the active challenge when another remains. Ties use picker order. The reason names the concepts and their mean mastery.
 - **Commands.** The reducer updates `tutor` inside `checkChallenge` by recording the attempt and updating mastery, the hint level and the misconception. `tutorForget` resets the slice to defaults. `tutorLoad { mastery }` applies a saved profile at start-up. Values that are not finite numbers in [0, 1] are ignored.
-- **Persistence.** The app loads `{ version: 1, mastery }` from `localStorage` key `lumalab.profile.v1` on start-up with `tutorLoad` and saves the four mastery values after changes. A corrupt profile leaves the initial estimates in place. An unavailable browser store still allows the tutor to learn during the session. "Forget me" dispatches `tutorForget` and removes the key. Attempts and hints live in memory.
-- **Panel UI.** Mastery is shown per concept as text and a bar, with the hint, any misconception explanation, the recommendation with its reason, and "Forget me". Each item says why it appeared.
+- **Persistence.** The app loads `{ version: 1, mastery }` from `localStorage` key `lumalab.profile.v1` on start-up with `tutorLoad` and saves the four mastery values after changes. A corrupt profile leaves the initial estimates in place. An unavailable browser store still allows the tutor to learn during the session. "Reset tutor progress" dispatches `tutorForget` and removes the key. Attempts and hints live in memory.
+- **Panel UI.** Mastery is shown per concept as text and a bar, with the hint, any misconception explanation, the recommendation with its reason, and "Reset tutor progress". Each item says why it appeared.
 - **Frustration (I3, T8a).** Help uses behaviour signals. The reducer evaluates the command's `now` in Challenge mode while no offer is showing and `now ≥ helpCooldownUntil`. Three failed checks in the active challenge or three challenge resets within an inclusive 60 s window trigger an offer. When more than one reason applies, failed checks take priority, followed by resets and then idle time.
   - A user command in Challenge mode updates `lastActivityAt`. Sweep updates, profile loading, ticks and hand status transitions do not count as activity. A gesture counts when it changes the light. A `tutorTick` offers idle help after 45 s without activity while the active challenge is unsolved. A pass keeps the challenge solved through later edits and checks. Starting or resetting a challenge clears `solved`. `tutorForget` restores the tutor defaults and starts a fresh idle interval when a challenge is active.
   - The offer gives its reason and lets the learner show the reference when available, try the recommendation, reveal the exact correction, or dismiss help. Every action sends `dismissHelp`, which clears the offer and sets a 120 s cooldown. Starting a challenge or leaving Challenge mode clears the current offer and preserves the cooldown.
-  - `tutorRevealCorrection` runs the active challenge's check against the current scene with `toleranceFor` and stores the feedback. It works before the first attempt and preserves the attempt log, mastery and hint levels. The challenge panel shows "Exact correction (requested)". A light or surface change, mode change, reset, check or `tutorForget` clears it.
+  - `tutorRevealCorrection` runs the active challenge's check against the current scene with `toleranceFor` and stores the feedback. It works before the first attempt and preserves the attempt log, mastery and hint levels. The challenge panel replaces the hint with the requested answer. A light or surface change, mode change, reset, check or `tutorForget` clears it.
 
 ## 10. Gesture (`src/input/gesture/`, T5)
 
-The studio offers hand control under Light in Explore and Challenges. It starts off for every visit. The development page at `/spike/gesture.html` owns its own camera and marker for controlled trials. Both paths use the same adapter, calibration, grip state machine and movement mapping.
+The studio offers hand control below both settings tabs in Explore and Challenges. The disclosure explains privacy before Enable camera. Collapsing it keeps the status and stop action available. It starts off for every visit. The development page at `/spike/gesture.html` owns its own camera and marker for controlled trials. Both paths use the same adapter, calibration, grip state machine and movement mapping.
 
 - `CameraAdapter`: start/stop `getUserMedia`, owns the `HandLandmarker` (VIDEO mode, `numHands: 1`), runs `detectForVideo` on the main thread throttled to ≤30 Hz with one detection in flight. Emits `{landmarks, t} | {none, t}`. Stops all tracks on disable/dispose. A worker is only considered if measured FPS suffers.
   - **Confidence (T5b-1):** the detection, presence and tracking confidences are set to 0.7. A result whose handedness score is below 0.7 is emitted as `{none, t}`.
@@ -334,13 +335,12 @@ Approved on 2026-12-05 from the design canvas (https://claude.ai/artifact/ENF79U
 - **Colour.** The page is `#16181b`. Text is `#f2f2ef`, secondary text `#b9bdc2` and muted text `#8b9097` (≥ 5:1 on the page). Hairlines are `rgba(255,255,255,0.10)` and control outlines `rgba(255,255,255,0.14–0.22)`. **Sun** `#ffc56b` is the only accent and is used for light, the lamp and brightness. **Cue** `#7cc4ff` is used only for teaching cues. The scene objects are teal `#5fa8a3`, tan `#c9a27a` and lavender `#a990b8`. The 3D set is dark, with a warm pool of light on the floor.
 - **Type.** Fonts are self-hosted through `@fontsource-variable/lexend` and `@fontsource-variable/atkinson-hyperlegible-next` (OFL), so they make no network requests. Lexend at weight 500 with tight tracking (−0.03 to −0.05em) is used for headings, buttons, labels and readouts. Atkinson Hyperlegible Next is used for body copy and hints. Body text is 18 px, and nothing in the studio is under 15 px. Big headings use two lines, with the second line in muted grey and ending in a full stop. Text is sentence case, with no all-caps labels.
 - **Shape.** Panels have a hairline border and a 30 px radius, with no fills or shadows. Buttons are pills: the primary is filled `#f2f2ef` with dark text, the secondary is outlined. Choice groups are segmented pills, where the selected segment is filled.
-- **Lighting plot orientation.** The plot matches the camera's view from above, with the camera side ("Front") at the bottom and the camera's right on the right. Following §3, 0° is at the bottom, 90° at the right, 180° at the top and 270° at the left, so the default 45° lamp sits at the lower right. The canvas mockups drew it at the upper right, which was a mockup error.
-- **Lighting plot input.** A click, tap or drag sets direction using the pointer's angle around the centre. Right and Up add 5°, Left and Down subtract 5°, Page Up and Page Down adjust by 15°, and Home and End select 0° and 359°. The direction wraps. In Reference view the plot and faders show the current attempt's values with editing disabled.
-- **Progress and Guide.** The Progress pill shows the rounded average of the four mastery estimates and opens the tutor details. Guide explains the studio controls, optional camera input and keyboard shortcuts. The first visit opens Guide automatically. Dismissal uses the separate `lumalab.onboarding.v1` browser storage key, and Escape closes the dialog and returns focus to Guide.
-- **Studio layout.** The 3D view is the hero, in a hairline frame with a 30 px radius. The challenge sits in a glass bar inside the view, with the title, the hint, Check and Start over. The right column holds only two panels:
-  - *Light*: the lighting plot (a top-down wheel, also the azimuth control), vertical Height and Brightness faders with large readouts, and a Spot/Point/Sun selector.
-  - *Surface*: shading and finish as segmented pills, for the selected object.
+### Workspace revision approved 2026-12-20
 
-  The header holds the mode switch, a "Progress n%" pill that opens the mastery details, and "Guide" (onboarding). At narrow widths the panels stack.
-- **Motion.** The landing page uses normal browser scrolling. The hero stays pinned while the sun travels its arc as the visitor scrolls, and sections fade up once as they appear. With `prefers-reduced-motion`, nothing moves and the sun rests mid-arc. There is no scroll-smoothing library.
+- **Lighting plot.** The bottom of the dial is the camera side. At the default view 0° is at the bottom and 90° is on the right. The renderer reports yaw changes through the OrbitControls change listener. Camera yaw rotates the whole diagram, including object centres, without changing the light. A pointer angle measured from screen down is converted back to world direction by adding yaw and wrapping. The readout, keyboard steps, grading and hand deltas remain in world coordinates. At the pole keep the last stable yaw.
+- **Input.** Click, tap or drag the dial. Right and Up add 5°, Left and Down subtract 5°, Page Up and Page Down adjust by 15°, Home and End choose 0° and 359°. Focused radio groups, tabs, lists and sliders retain their own navigation. Dragging the scene orbits. Reset view only restores the camera.
+- **Workspace.** The desktop grid keeps the scene, selection and task in the viewport. Light and Surface use a scrollable tab panel with a separate hand control row. An Explore pick opens Surface. The surface challenge starts there too. An empty selection disables surface choices. Narrow views use a compact object picker, with document reflow at very short heights.
+- **Feedback.** Current offers Check, Restart challenge and a polite result. After a pass, Next challenge follows picker order and the last task offers Back to Explore. The separate Tutor recommendation follows mastery. Reference uses the display projection only. The settings and prior result are hidden until Current returns.
+- **Tutor and Guide.** Show four estimated mastery meters, a recommendation and expandable supporting information. Confirm Reset tutor progress before clearing history and the saved profile. The first-visit Guide describes the three main actions and can be reopened. Escape closes the active disclosure before selection shortcuts. Guide dismissal uses the separate `lumalab.onboarding.v1` storage key.
+- **Landing.** A single link opens the studio. The static image is a Chromium capture of the project's own WebGL scene at 45° Direction, 45° Height and 1.20× Brightness. There is no scroll animation or tracking code on this page. Source remains in the footer and the studio wordmark returns home.
 

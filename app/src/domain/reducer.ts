@@ -132,6 +132,8 @@ function reduceStudio(state: StudioState, command: Command, now: number): Studio
       if (command.mode === 'explore') {
         return {
           ...state,
+          ...state.exploreSnapshot,
+          exploreSnapshot: null,
           mode: 'explore',
           challengeId: null,
           referencePreview: false,
@@ -150,6 +152,16 @@ function reduceStudio(state: StudioState, command: Command, now: number): Studio
       return {
         ...state,
         ...CHALLENGE_SETUPS[command.challengeId].start,
+        // Challenge-to-challenge navigation must keep the original Explore edits.
+        exploreSnapshot:
+          state.mode === 'explore'
+            ? {
+                light: state.light,
+                surfaces: state.surfaces,
+                selectedObjectId: state.selectedObjectId,
+              }
+            : state.exploreSnapshot,
+        selectedObjectId: 'sphere',
         mode: 'challenge',
         challengeId: command.challengeId,
         referencePreview: false,
@@ -192,6 +204,8 @@ function reduceStudio(state: StudioState, command: Command, now: number): Studio
       return {
         ...state,
         ...CHALLENGE_SETUPS[state.challengeId].start,
+        selectedObjectId: 'sphere',
+        referencePreview: false,
         challengeResult: null,
         tutor: {
           ...state.tutor,
@@ -212,7 +226,9 @@ function reduceStudio(state: StudioState, command: Command, now: number): Studio
       };
     }
     case 'tutorForget':
-      return state.tutor === INITIAL_TUTOR_STATE ? state : { ...state, tutor: INITIAL_TUTOR_STATE };
+      return state.tutor === INITIAL_TUTOR_STATE
+        ? state
+        : { ...state, challengeResult: null, tutor: INITIAL_TUTOR_STATE };
     case 'tutorTick':
       return state;
     case 'dismissHelp':

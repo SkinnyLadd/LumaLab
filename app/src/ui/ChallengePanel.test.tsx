@@ -33,9 +33,9 @@ describe('challenge help offer', () => {
   afterEach(cleanup);
 
   it.each([
-    ['failedChecks', 'Three checks in this challenge needed another try in the past minute.'],
-    ['resets', 'You’ve reset challenges several times in the past minute.'],
-    ['idle', 'It’s been a little while since your last action in this challenge.'],
+    ['failedChecks', 'Three recent misses. Want help?'],
+    ['resets', 'Several restarts. Want help?'],
+    ['idle', 'Taking a break? Need help?'],
   ] as const)('gives a polite explanation for %s', (reason, text) => {
     renderOffer(reason);
     const status = screen.getByRole('status', { name: 'Help offer' });
@@ -52,7 +52,7 @@ describe('challenge help offer', () => {
       'Try the recommended challenge',
       { type: 'setMode', mode: 'challenge', challengeId: 'shadowTarget' },
     ],
-    ['Show the exact correction', { type: 'tutorRevealCorrection' }],
+    ['Show answer', { type: 'tutorRevealCorrection' }],
     ['Dismiss', undefined],
   ] satisfies [string, Command | undefined][])(
     '%s dismisses with a cooldown and applies its action',
@@ -66,19 +66,23 @@ describe('challenge help offer', () => {
       if (action) commands.push(action);
       expect(dispatch.mock.calls).toEqual(commands.map((command) => [command]));
       expect(store.getState().tutor.helpCooldownUntil).toBe(165_000);
-      expect(screen.getByRole('status', { name: 'Help offer' })).toBeEmptyDOMElement();
-      expect(screen.getByRole('button', { name: 'Check' })).toHaveFocus();
+      expect(store.getState().tutor.helpOffer).toBeNull();
+      if (action?.type === 'setMode') expect(screen.getByRole('combobox')).toHaveFocus();
+      else
+        expect(
+          screen.getByRole('button', {
+            name: action?.type === 'setReferencePreview' ? 'Back to Current' : 'Check',
+          }),
+        ).toHaveFocus();
     },
   );
 
   it('shows the requested correction immediately, without attempt feedback', () => {
     renderOffer('idle');
-    fireEvent.click(screen.getByRole('button', { name: 'Show the exact correction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show answer' }));
     const correction = within(screen.getByRole('status', { name: 'Requested correction' }));
-    expect(correction.getByRole('heading', { name: 'Exact correction (requested)' })).toBeVisible();
-    expect(
-      correction.getByText(/Increase azimuth by 155°.*Decrease elevation by 5°/),
-    ).toBeVisible();
+    expect(correction.getByRole('heading', { name: 'Answer' })).toBeVisible();
+    expect(correction.getByText(/Increase Direction by 155°.*Decrease Height by 5°/)).toBeVisible();
     expect(screen.getByRole('status', { name: 'Challenge result' })).toBeEmptyDOMElement();
   });
 });

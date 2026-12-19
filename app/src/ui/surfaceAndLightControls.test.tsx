@@ -22,17 +22,16 @@ function renderControls() {
 afterEach(cleanup);
 
 describe('T4 studio controls', () => {
-  it('shows the selection prompt in place of radios when nothing is selected', () => {
+  it('keeps disabled surface choices visible when nothing is selected', () => {
     const { store } = renderControls();
     const surface = within(screen.getByRole('group', { name: 'Surface' }));
-    expect(surface.getByText('Select an object to change its surface')).toBeVisible();
-    expect(surface.queryByRole('radio')).not.toBeInTheDocument();
-
-    act(() => store.dispatch({ type: 'selectObject', id: 'sphere' }));
-    expect(surface.queryByText('Select an object to change its surface')).not.toBeInTheDocument();
+    expect(surface.getByRole('radio', { name: 'Phong' })).toBeChecked();
     act(() => store.dispatch({ type: 'selectObject', id: null }));
-    expect(surface.getByText('Select an object to change its surface')).toBeVisible();
-    expect(surface.queryByRole('radio')).not.toBeInTheDocument();
+    expect(surface.getByText('Choose an object to edit.')).toBeVisible();
+    for (const radio of surface.getAllByRole('radio')) {
+      expect(radio).toBeDisabled();
+      expect(radio).not.toBeChecked();
+    }
   });
 
   it('dispatches each surface choice to the selected object and reflects external changes', () => {

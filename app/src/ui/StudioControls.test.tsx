@@ -17,7 +17,13 @@ function renderChallenge(challengeId: ChallengeId) {
   store.dispatch({ type: 'setMode', mode: 'challenge', challengeId });
   render(
     <StudioStoreContext.Provider value={store}>
-      <StudioControls store={store} gesture={new GestureController(store)} />
+      <StudioControls
+        tab={challengeId === 'reproduceSurface' ? 'Surface' : 'Light'}
+        onTab={vi.fn()}
+        yaw={0}
+        store={store}
+        gesture={new GestureController(store)}
+      />
       <StudioStatus />
     </StudioStoreContext.Provider>,
   );
@@ -32,7 +38,7 @@ afterEach(() => {
 it('highlights the Light panel and updates the polite cue only once through light edits', () => {
   vi.useFakeTimers();
   const dispatch = renderChallenge('shadowTarget');
-  const light = screen.getByRole('region', { name: 'Light' });
+  const light = screen.getByRole('tabpanel', { name: 'Light' });
   const live = document.querySelector('.studio-status');
   const cue = live?.querySelector('.sr-only');
   if (!cue) throw new Error('Expected a cue child of the live region');
@@ -54,7 +60,7 @@ it('highlights the Light panel and updates the polite cue only once through ligh
 
   dispatch({ type: 'setLightDirection', azimuthDeg: 200, elevationDeg: 40, source: 'ui' });
   act(() => vi.advanceTimersByTime(500));
-  expect(live).toHaveTextContent('Azimuth 200°');
+  expect(live).toHaveTextContent('Direction 200°');
   expect(observer.takeRecords()).toHaveLength(0);
   expect(light).toHaveAttribute('data-cued', 'true');
   dispatch(check);
@@ -70,7 +76,7 @@ it('spots a brightness-only mismatch and hides the label during reference previe
     check,
     check,
   );
-  const light = screen.getByRole('region', { name: 'Light' });
+  const light = screen.getByRole('tabpanel', { name: 'Light' });
   const brightness = within(light).getByRole('slider', { name: 'Brightness' });
   const height = within(light).getByRole('slider', { name: 'Height' });
   expect(within(light).getByText('Check the brightness')).toBeVisible();
@@ -84,14 +90,10 @@ it('spots a brightness-only mismatch and hides the label during reference previe
 it('points to the sphere first and then outlines only its mismatched surface controls', () => {
   const dispatch = renderChallenge('reproduceSurface');
   dispatch({ type: 'setShading', id: 'sphere', shading: 'flat' }, check, check);
-  const surface = screen.getByRole('region', { name: 'Surface' });
+  const surface = screen.getByRole('tabpanel', { name: 'Surface' });
   expect(surface).toHaveAttribute('data-cued', 'true');
   expect(within(surface).getByText('Look at the sphere’s finish')).toBeVisible();
-  expect(within(surface).getByRole('radio', { name: 'Sphere' }).closest('label')).toHaveAttribute(
-    'data-cued',
-    'true',
-  );
-  dispatch({ type: 'selectObject', id: 'sphere' });
+  expect(screen.getByRole('tab', { name: 'Surface' })).toHaveAttribute('data-cued', 'true');
   expect(
     within(surface).getByRole('group', { name: 'Finish' }).querySelector('.segments'),
   ).toHaveAttribute('data-cued', 'true');

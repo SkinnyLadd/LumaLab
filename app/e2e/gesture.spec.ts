@@ -1,14 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const runtime = /\/assets\/cameraAdapter-[^/]+\.js$/;
-const cameraSwitch = (page: Page) => page.getByRole('switch', { name: 'Hand control (camera)' });
+const cameraSwitch = (page: Page) => page.getByRole('button', { name: 'Enable camera' });
 const handStatus = (page: Page) => page.getByRole('status', { name: 'Hand control status' });
 const lamp = (page: Page) => page.getByRole('slider', { name: 'Lamp direction' });
 
 async function enterStudio(page: Page) {
   await page.goto('studio/');
   await page.getByRole('button', { name: 'Start exploring' }).press('Enter');
-  await expect(cameraSwitch(page)).toHaveAttribute('aria-checked', 'false');
+  await expect(cameraSwitch(page)).toBeHidden();
+  await page.getByRole('button', { name: 'Hand control' }).click();
+  await expect(cameraSwitch(page)).toHaveAccessibleDescription(/Video stays on this device/);
 }
 
 test('camera denial leaves conventional positioning and challenge checks available', async ({
@@ -22,13 +24,13 @@ test('camera denial leaves conventional positioning and challenge checks availab
   await enterStudio(page);
   await cameraSwitch(page).press('Space');
   await expect(handStatus(page)).toContainText('Camera access was denied');
-  await expect(cameraSwitch(page)).toHaveAttribute('aria-checked', 'false');
+  await expect(cameraSwitch(page)).toBeHidden();
   await expect(page.getByRole('button', { name: 'Retry camera' })).toBeVisible();
   await lamp(page).press('ArrowRight');
   await expect(lamp(page)).toHaveAttribute('aria-valuenow', '50');
   await page.getByRole('radio', { name: 'Challenges' }).check();
   await page.getByRole('button', { name: 'Check', exact: true }).click();
-  await expect(page.getByRole('status', { name: 'Challenge result' })).toContainText('Failed');
+  await expect(page.getByRole('status', { name: 'Challenge result' })).toContainText('Try again');
 });
 
 test('drives the production studio with deterministic frames and honors manual input and preview', async ({
@@ -128,6 +130,12 @@ test('drives the production studio with deterministic frames and honors manual i
   await grip();
   await frame(0.18, 0.35);
   await expect(lamp(page)).not.toHaveAttribute('aria-valuenow', current);
-  await cameraSwitch(page).press('Space');
+  await page.getByRole('button', { name: 'Tutor', exact: true }).click();
+  await page.getByRole('button', { name: 'Start recommended challenge' }).click();
+  await expect(page.getByRole('combobox')).toHaveValue('shadowTarget');
+  await expect(page.getByRole('region', { name: 'Tutor' })).toBeHidden();
+  await frame(0.18, 0.8);
+  await expect(lamp(page)).toHaveAttribute('aria-valuenow', '45');
+  await page.getByRole('button', { name: 'Stop camera' }).press('Space');
   await expect(handStatus(page)).toHaveText('Camera off');
 });

@@ -9,12 +9,12 @@ import { LightingPlot } from './LightingPlot';
 
 afterEach(cleanup);
 
-function renderPlot() {
+function renderPlot(yaw = 0) {
   const store = createStore(INITIAL_STUDIO_STATE, reduce, () => 0);
   const dispatch = vi.spyOn(store, 'dispatch');
   render(
     <StudioStoreContext.Provider value={store}>
-      <LightingPlot store={store} />
+      <LightingPlot yaw={yaw} store={store} />
     </StudioStoreContext.Provider>,
   );
   const plot = screen.getByRole('slider', { name: 'Lamp direction' });
@@ -23,6 +23,16 @@ function renderPlot() {
   vi.spyOn(plot, 'getBoundingClientRect').mockReturnValue(new DOMRect(120, 200, 200, 200));
   return { store, plot, dispatch, capture };
 }
+
+it.each([90, -90, 180, 359])('maps a pointer back to world coordinates at camera yaw %i', (yaw) => {
+  const { plot, store } = renderPlot(yaw);
+  expect(plot.querySelector('g')).toHaveAttribute('transform', `rotate(${yaw} 100 100)`);
+  expect(store.getState().light.azimuthDeg).toBe(45);
+  fireEvent.pointerDown(plot, { button: 0, pointerId: 1, clientX: 305, clientY: 300 });
+  expect(store.getState().light.azimuthDeg).toBe((yaw + 450) % 360);
+  fireEvent.keyDown(plot, { key: 'ArrowRight' });
+  expect(store.getState().light.azimuthDeg).toBe((yaw + 455) % 360);
+});
 
 it('exposes the current direction and supports arrows, pages, and both endpoints', () => {
   const { plot, dispatch } = renderPlot();

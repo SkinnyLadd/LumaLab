@@ -182,7 +182,7 @@ describe('frustration-aware help', () => {
     dispatch(reveal);
     expect(state.tutor.revealedCorrection).toEqual({
       challengeId: 'matchLight',
-      text: 'Decrease azimuth by 7°. Decrease intensity by 0.1×.',
+      text: 'Decrease Direction by 7°. Decrease Brightness by 0.1×.',
     });
     expect(state.challengeResult).toBeNull();
     expect(state.tutor.mastery).toBe(mastery);

@@ -3,7 +3,7 @@ import { expect as playwrightExpect, test, type Page } from '@playwright/test';
 const expect = playwrightExpect.configure({ timeout: 30_000 });
 const runtime = /\/assets\/cameraAdapter-[^/]+\.js$/;
 const gestureAsset = /\/mediapipe\/|\/assets\/cameraAdapter-[^/]+\.js$/;
-const cameraSwitch = (page: Page) => page.getByRole('switch', { name: 'Hand control (camera)' });
+const cameraSwitch = (page: Page) => page.getByRole('button', { name: 'Enable camera' });
 const handStatus = (page: Page) => page.getByRole('status', { name: 'Hand control status' });
 
 test.use({
@@ -20,7 +20,9 @@ test.use({
 async function enterStudio(page: Page) {
   await page.goto('studio/');
   await page.getByRole('button', { name: 'Start exploring' }).press('Enter');
-  await expect(cameraSwitch(page)).toHaveAttribute('aria-checked', 'false');
+  await expect(cameraSwitch(page)).toBeHidden();
+  await page.getByRole('button', { name: 'Hand control' }).click();
+  await expect(cameraSwitch(page)).toHaveAccessibleDescription(/Video stays on this device/);
 }
 
 test.describe('real local hand tracking runtime', () => {
@@ -79,7 +81,7 @@ test.describe('real local hand tracking runtime', () => {
     expect(await tracks()).toEqual([]);
     await enterStudio(page);
     await page.getByRole('button', { name: 'Guide' }).press('Enter');
-    await expect(page.getByRole('dialog')).toContainText('Try hand control.');
+    await expect(page.getByRole('dialog')).toContainText('Light and hand controls');
     await page.keyboard.press('Escape');
     await cameraSwitch(page).focus();
     expect(requests.filter((request) => gestureAsset.test(request))).toEqual([]);
@@ -97,7 +99,7 @@ test.describe('real local hand tracking runtime', () => {
         expect.stringMatching(/\/mediapipe\/hand_landmarker\.task$/),
       ]),
     );
-    await cameraSwitch(page).press('Space');
+    await page.getByRole('button', { name: 'Stop camera' }).press('Space');
     await expect(handStatus(page)).toHaveText('Camera off');
     await expect(page.locator('video')).toBeHidden();
     expect(

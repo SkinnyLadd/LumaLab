@@ -62,15 +62,17 @@ test('matches the reference light using the controls and keeps current values du
     .getByRole('region', { name: 'Match the reference light' })
     .getByRole('status', { name: 'Challenge result' });
   await page.getByRole('radio', { name: 'Reference' }).check();
-  await expect(azimuth).toBeDisabled();
+  await expect(azimuth).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Check', exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Back to Current' }).click();
   await expect(azimuth).toHaveAttribute('aria-valuenow', '45');
   await expect(elevation).toHaveValue('45');
   await expect(intensity).toHaveValue('1');
   await expect(
     page.getByRole('button', { name: 'Check', exact: true }),
-  ).toHaveAccessibleDescription(/10° each for azimuth and elevation, and 0.15× for intensity/);
+  ).toHaveAccessibleDescription(/10° each for Direction and Height, and 0.15× for Brightness/);
   await page.getByRole('button', { name: 'Check', exact: true }).click();
-  await expect(result).toContainText('Failed');
+  await expect(result).toContainText('Try again');
   await page.getByRole('radio', { name: 'Current' }).check();
   await expect(azimuth).toBeEnabled();
 
@@ -87,7 +89,7 @@ test('matches the reference light using the controls and keeps current values du
   await expect(azimuth).toHaveAttribute('aria-valuenow', setAzimuth);
   await expect(elevation).toHaveValue('30');
   await expect(intensity).toHaveValue('1.4');
-  await page.getByRole('button', { name: 'Start over' }).click();
+  await page.getByRole('button', { name: 'Restart challenge' }).click();
   await expect(azimuth).toHaveAttribute('aria-valuenow', '45');
   await expect(elevation).toHaveValue('45');
   await expect(intensity).toHaveValue('1');
@@ -104,18 +106,21 @@ test('moves the sphere shadow into the target using the plot and height fader', 
   const check = page.getByRole('button', { name: 'Check', exact: true });
   const panel = page.getByRole('region', { name: 'Shadow target' });
   const result = panel.getByRole('status', { name: 'Challenge result' });
-  await expect(panel).toContainText('ring on the ground');
+  await expect(panel).toContainText('shadow into the ring');
   await check.click();
   await expect(result).toContainText('Hint 1 of 3. Shadows fall on the side opposite the light.');
   await check.click();
   await expect(result).toContainText('Hint 2 of 3.');
-  await expect(result).toContainText('Lower the light.');
-  await expect(result).toContainText('Failed');
+  await expect(result).toContainText('Decrease Height.');
+  await expect(result).toContainText('Try again');
   await setDirection(page.getByRole('slider', { name: 'Lamp direction' }), 200);
   await setSlider(page.getByRole('slider', { name: 'Height' }), 40, 10, 80, 1);
   await check.click();
   await expect(result).toContainText('Passed');
   await expect(result).toContainText('inside the ring');
+  await page.getByRole('button', { name: /Next challenge/ }).click();
+  await expect(page.getByRole('combobox', { name: 'Challenge' })).toHaveValue('matchLight');
+  await expect(page.getByRole('combobox', { name: 'Challenge' })).toBeFocused();
 });
 
 test('reproduces the reference sphere surface using the surface controls', async ({ page }) => {
@@ -130,17 +135,16 @@ test('reproduces the reference sphere surface using the surface controls', async
   const flat = surface.getByRole('radio', { name: 'Flat' });
   const matte = surface.getByRole('radio', { name: 'Matte' });
   await page.getByRole('radio', { name: 'Reference' }).check();
-  await expect(spot).toBeDisabled();
-  await expect(flat).toBeDisabled();
-  await expect(matte).toBeDisabled();
+  await expect(spot).toBeHidden();
+  await expect(flat).toBeHidden();
+  await expect(matte).toBeHidden();
+  await page.getByRole('radio', { name: 'Current' }).check();
   await expect(surface.getByRole('radio', { name: 'Phong' })).toBeChecked();
   await expect(surface.getByRole('radio', { name: 'Glossy' })).toBeChecked();
-  await page.getByRole('radio', { name: 'Current' }).check();
-  await expect(spot).toBeEnabled();
   await flat.check();
   await matte.check();
   const panel = page.getByRole('region', { name: 'Reproduce the surface' });
-  const progress = page.getByRole('button', { name: /^Progress / });
+  const progress = page.getByRole('button', { name: 'Tutor', exact: true });
   const tutor = page.getByRole('region', { name: 'Tutor' });
   const highlightMastery = tutor.getByRole('meter', { name: 'Specular highlights mastery' });
   await progress.click();
@@ -157,7 +161,11 @@ test('reproduces the reference sphere surface using the surface controls', async
   await page.reload();
   await progress.click();
   await expect(highlightMastery).toHaveAttribute('aria-valuetext', '60%');
-  await tutor.getByRole('button', { name: 'Forget me' }).click();
+  await tutor.getByRole('button', { name: 'Reset tutor progress' }).click();
+  await tutor.getByRole('button', { name: 'Cancel' }).click();
+  await expect(highlightMastery).toHaveAttribute('aria-valuetext', '60%');
+  await tutor.getByRole('button', { name: 'Reset tutor progress' }).click();
+  await tutor.getByRole('button', { name: 'Confirm reset' }).click();
   await expect(tutor.getByRole('status')).toContainText(
     'Tutor progress reset and saved profile removed.',
   );
@@ -176,14 +184,12 @@ test('plays only on request with reduced motion and stops when a slider is chang
   await page.goto('studio/');
   await page.getByRole('button', { name: 'Start exploring' }).click();
   await expect(page.getByRole('img', { name: /lit by a movable light/ })).toBeVisible();
-  const play = page.getByRole('button', { name: 'Play sweep' });
-  const pause = page.getByRole('button', { name: 'Pause sweep' });
+  const play = page.getByRole('button', { name: 'Animate light' });
+  const pause = page.getByRole('button', { name: 'Pause animation' });
   const azimuth = page.getByRole('slider', { name: 'Lamp direction' });
   const elevation = page.getByRole('slider', { name: 'Height' });
   await expect(play).toBeVisible();
-  await expect(play).toHaveAccessibleDescription(
-    'The light only starts sweeping when you press Play.',
-  );
+  await expect(play).toHaveAccessibleDescription('Manual light edits pause the animation.');
   await expect(azimuth).toHaveAttribute('aria-valuenow', '45');
   await expect(page.locator('.studio-status')).toHaveAttribute('aria-live', 'polite');
   await play.click();
@@ -216,19 +222,16 @@ test('offers help after three failed checks and shows the requested correction i
   const offer = panel.getByRole('status', { name: 'Help offer' });
   const correction = panel.getByRole('status', { name: 'Requested correction' });
 
-  for (const name of ['Progress 20%', 'Guide', 'Reset view']) {
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name })).toBeFocused();
-  }
+  await panel.getByRole('combobox', { name: 'Challenge' }).focus();
   await page.keyboard.press('Tab');
-  await expect(panel.getByRole('combobox', { name: 'Challenge' })).toBeFocused();
+  await expect(panel.getByRole('button', { name: 'Restart challenge' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(check).toBeFocused();
   for (let i = 0; i < 3; i++) {
     await page.keyboard.press('Enter');
     if (i < 2) await expect(offer).toBeEmpty();
   }
-  await expect(offer).toContainText('Three checks in this challenge');
+  await expect(offer).toContainText('Three recent misses');
   await expect(offer).toHaveAttribute('aria-live', 'polite');
   await expect(check).toBeFocused();
   await expect(correction).toBeEmpty();
@@ -236,16 +239,12 @@ test('offers help after three failed checks and shows the requested correction i
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
   await page.keyboard.press('Tab');
-  await expect(panel.getByRole('button', { name: 'Start over' })).toBeFocused();
+  await expect(panel.getByText('More help')).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(panel.getByRole('button', { name: 'Try the recommended challenge' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(panel.getByRole('button', { name: 'Show the exact correction' })).toBeFocused();
+  await expect(panel.getByRole('button', { name: 'Show answer' })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(
-    correction.getByRole('heading', { name: 'Exact correction (requested)' }),
-  ).toBeVisible();
-  await expect(correction).toContainText('Increase azimuth by 155°. Decrease elevation by 5°.');
+  await expect(correction.getByRole('heading', { name: 'Answer' })).toBeVisible();
+  await expect(correction).toContainText('Increase Direction by 155°. Decrease Height by 5°.');
   await expect(offer).toBeEmpty();
   await expect(check).toBeFocused();
   await expect(page.locator('.viewport-fps')).toHaveCount(0);

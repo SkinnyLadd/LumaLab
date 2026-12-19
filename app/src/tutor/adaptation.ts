@@ -6,7 +6,7 @@ const TIGHT_TOLERANCE = { ...DEFAULT_TOLERANCE, angleDeg: 5, intensity: 0.08 };
 
 export const CONCEPT_LABELS: Record<Concept, string> = {
   direction: 'Direction',
-  intensity: 'Intensity',
+  intensity: 'Brightness',
   specular: 'Specular highlights',
   shading: 'Shading',
 };

@@ -85,6 +85,7 @@ export class GestureController {
   private video: HTMLVideoElement | undefined;
   private session: Session | undefined;
   private guideOpen = false;
+  private tutorOpen = false;
   private view = OFF;
   private readonly listeners = new Set<() => void>();
 
@@ -173,6 +174,11 @@ export class GestureController {
       this.cancelGrip();
     }
     this.store.dispatch(command);
+  };
+
+  setTutorOpen = (open: boolean): void => {
+    this.tutorOpen = open;
+    this.syncPause();
   };
 
   setGuideOpen = (open: boolean): void => {
@@ -337,7 +343,7 @@ export class GestureController {
   private syncPause = (): void => {
     const session = this.session;
     if (!session || this.view.camera !== 'running') return;
-    const paused = this.guideOpen || this.store.getState().referencePreview;
+    const paused = this.guideOpen || this.tutorOpen || this.store.getState().referencePreview;
     if (paused === this.view.paused) return;
     this.stopCalibration(session);
     this.update({

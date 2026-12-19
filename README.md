@@ -41,11 +41,11 @@ Individual scripts are available inside `app/` as `pnpm <script>`. See `app/pack
 
 ## Optional hand control
 
-In the studio, turn on **Hand control (camera)** under Light. Use a desktop browser on localhost or HTTPS. Allow camera access, then calibrate with an open hand followed by a pinch. A plain background and light from the front help tracking.
+In the studio, open **Hand control** below the settings and choose **Enable camera**. Use a desktop browser on localhost or HTTPS. Allow camera access, then calibrate with an open hand followed by a pinch. A plain background and light from the front help tracking.
 
 Open your hand until ready. Pinch your thumb and index finger together, then move your hand sideways to rotate the light or up and down to change its height. Open your fingers to leave the light in place. The plot, faders and keyboard remain available if tracking is difficult or you decline permission.
 
-The camera starts off. The model runs locally. Video and hand landmarks are never saved or uploaded. Turning hand control off or hiding the page stops the camera and clears calibration.
+The camera starts off. The model runs locally. Video and hand landmarks are never saved or uploaded. Choosing **Stop camera** or hiding the page stops the camera and clears calibration. Collapsing the setup keeps the camera running.
 
 ## Deployment
 

@@ -30,7 +30,9 @@ function renderPanel() {
   const video = container.querySelector('video');
   if (!video) throw new Error('Expected the preview to exist before enabling');
   const pending = mockVideoCallbacks(video);
-  const toggle = screen.getByRole('switch', { name: 'Hand control (camera)' });
+  const toggle = screen.getByRole('button', { name: 'Hand control' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(toggle);
   const status = screen.getByRole('status', { name: 'Hand control status' });
   const camera = () => fake.sessions.at(-1)!;
   const frame = (ratio: number, ms = 40, x = 0.5) =>
@@ -38,10 +40,12 @@ function renderPanel() {
       vi.advanceTimersByTime(ms);
       camera().frame(hand(performance.now(), ratio, x));
     });
-  const start = () =>
-    act(async () => {
-      fireEvent.click(toggle);
+  const start = () => {
+    if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
+    return act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Enable camera' }));
     });
+  };
   const calibrate = () => fireEvent.click(screen.getByRole('button', { name: 'Calibrate' }));
   return {
     controller,
@@ -59,11 +63,11 @@ function renderPanel() {
   };
 }
 
-it('keeps the switch available while requesting, during failure and while reference is on', async () => {
+it('keeps camera actions available while requesting, during failure and while reference is on', async () => {
   const { controller, fake, video, pending, toggle, status, camera, start } = renderPanel();
-  expect(toggle).not.toBeChecked();
+  expect(screen.queryByRole('button', { name: 'Stop camera' })).not.toBeInTheDocument();
   expect(status).toHaveTextContent('Camera off');
-  expect(screen.getByText('Video stays on this device.')).toBeVisible();
+  expect(screen.getByText(/Video stays on this device/)).toBeVisible();
   expect(video).not.toBeVisible();
   expect(fake.load).not.toHaveBeenCalled();
   let grant!: (module: { CameraAdapter: typeof fake.CameraAdapter }) => void;
@@ -73,7 +77,7 @@ it('keeps the switch available while requesting, during failure and while refere
     }),
   );
   await start();
-  expect(toggle).toBeChecked();
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeVisible();
   expect(status).toHaveTextContent('Starting camera');
   await act(async () => {
     grant({ CameraAdapter: fake.CameraAdapter });
@@ -82,10 +86,10 @@ it('keeps the switch available while requesting, during failure and while refere
   expect(video.muted).toBe(true);
   expect(status).toHaveTextContent('Looking for a hand');
   expect(screen.getByText('Calibrate or use defaults to start moving the light.')).toBeVisible();
-  expect(screen.queryByText(/Pinch to grip/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Pinch, move/)).not.toBeInTheDocument();
   act(() => camera().status({ state: 'unavailable', reason: 'Camera access was denied.' }));
   expect(status).toHaveTextContent('Camera access was denied.');
-  expect(toggle).not.toBeChecked();
+  expect(screen.queryByRole('button', { name: 'Stop camera' })).not.toBeInTheDocument();
   expect(video).not.toBeVisible();
   const retry = screen.getByRole('button', { name: 'Retry camera' });
   retry.focus();
@@ -99,8 +103,8 @@ it('keeps the switch available while requesting, during failure and while refere
   });
   expect(status).toHaveTextContent('Hand control paused');
   expect(screen.queryByRole('button', { name: 'Calibrate' })).not.toBeInTheDocument();
-  fireEvent.click(toggle);
-  expect(toggle).not.toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Stop camera' }));
+  expect(screen.queryByRole('button', { name: 'Stop camera' })).not.toBeInTheDocument();
   expect(pending.size).toBe(0);
   expect(status).toHaveTextContent('Camera off');
 });
@@ -139,7 +143,7 @@ it('stages both poses, ignores movement during capture, and uses the calibrated 
 });
 
 it('offers retry and defaults for rejected capture and interrupts recalibration on Guide or shutdown', async () => {
-  const { controller, status, toggle, start, calibrate, unmount, pending, camera } = renderPanel();
+  const { controller, status, start, calibrate, unmount, pending, camera } = renderPanel();
   await start();
   calibrate();
   act(() => vi.advanceTimersByTime(3000));
@@ -150,7 +154,7 @@ it('offers retry and defaults for rejected capture and interrupts recalibration 
   fireEvent.click(defaults);
   const recalibrate = screen.getByRole('button', { name: 'Recalibrate' });
   expect(recalibrate).toHaveFocus();
-  expect(screen.getByText(/Pinch to grip/)).toBeVisible();
+  expect(screen.getByText(/Pinch, move/)).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Skip practice' }));
   expect(screen.queryByRole('button', { name: 'Skip practice' })).not.toBeInTheDocument();
   fireEvent.click(recalibrate);
@@ -160,7 +164,7 @@ it('offers retry and defaults for rejected capture and interrupts recalibration 
   act(() => controller.setGuideOpen(false));
   expect(screen.getByRole('button', { name: 'Use defaults' })).toBeVisible();
   calibrate();
-  fireEvent.click(toggle);
+  fireEvent.click(screen.getByRole('button', { name: 'Stop camera' }));
   expect(status).toHaveTextContent('Camera off');
   expect(camera().dispose).toHaveBeenCalledOnce();
   expect(pending.size).toBe(0);

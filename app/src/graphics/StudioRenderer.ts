@@ -30,6 +30,7 @@ export interface RendererError {
 
 interface RendererOptions {
   getCurrentState?(): StudioState;
+  onYaw?(degrees: number): void;
   onPick(id: ObjectId | null): void;
   onSweepTick(azimuthDeg: number): void;
   onError(error: RendererError): void;
@@ -110,7 +111,8 @@ export class StudioRenderer {
       observer,
       listeners,
     };
-    controls.addEventListener('change', this.requestDraw);
+    controls.addEventListener('change', this.onOrbit);
+    this.onOrbit();
     const { signal } = listeners;
     canvas.addEventListener('pointerdown', this.onPointerDown, { signal });
     canvas.addEventListener('pointermove', this.onPointerMove, { signal });
@@ -122,6 +124,25 @@ export class StudioRenderer {
     observer.observe(canvas);
     this.resize();
   }
+
+  private yaw = 0;
+
+  private onOrbit = () => {
+    const studio = this.studio;
+    if (!studio) return;
+    const { camera, controls } = studio;
+    const x = camera.position.x - controls.target.x;
+    const z = camera.position.z - controls.target.z;
+    // At the pole there is no horizontal direction. Keep the last stable view.
+    if (Math.hypot(x, z) > 0.0001) {
+      const yaw = (Math.atan2(x, z) * 180) / Math.PI;
+      if (Math.abs(yaw - this.yaw) > 0.00001) {
+        this.yaw = yaw;
+        this.options.onYaw?.(yaw);
+      }
+    }
+    this.requestDraw();
+  };
 
   update(state: StudioState): void {
     const studio = this.studio;
@@ -197,7 +218,7 @@ export class StudioRenderer {
 
     studio.listeners.abort();
     studio.observer.disconnect();
-    studio.controls.removeEventListener('change', this.requestDraw);
+    studio.controls.removeEventListener('change', this.onOrbit);
     studio.controls.dispose();
     const geometries = new Set<BufferGeometry>();
     const materials = new Set<Material>();
