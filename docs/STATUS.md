@@ -2,13 +2,13 @@
 
 Only observed facts. Update in every PR.
 
-## Current state (2026-12-05)
+## Current state (2026-12-19)
 
 - **T0 Repo foundation: done** (Claude, committed directly to `main` as the bootstrap, per team decision).
 - **T1 Domain core + store: merged in PR #1.** Includes scene and challenge setup data, light and shadow geometry, command arbitration, and the external store with a React selector hook.
 - **T2 Renderer greybox: merged in PR #2** (reviewed by Claude: `app:check` 57/57 and `app:e2e` 2/2 re-run with the moon cache off; headless-Chromium screenshots checked). The app opens a full-viewport studio with three primitives, a spotlight and marker, shadows, bounded orbit and zoom, and click selection. The renderer handles camera resets and time-based sweep playback from the store.
 - **T3 Explore studio: merged in PR #3** (reviewed by Claude: `app:check` 85/85 and `app:e2e` 3/3 re-run with the moon cache off; headless-Chromium screenshots checked at desktop width and 200% zoom).
-- **T5a Gesture spike: merged in PR #4** (reviewed by Claude: `app:check` 82/82 and `app:e2e` 2/2 with the cache off). After merging `main` into the branch, the combined suite passed 110/110 in 4 of 5 runs and e2e passed 3/3. In the remaining run, `app:test` exited with code 1 after reporting 34 tests from 6 files, and that failure did not reproduce. The production build contains about 38 MB of MediaPipe assets under `dist/mediapipe/` that nothing references yet. T5b-2 will use them. T5b-1 checks whether the unused module-loader WASM, about 15 MB, can be dropped.
+- **T5a Gesture spike: merged in PR #4** (reviewed by Claude: `app:check` 82/82 and `app:e2e` 2/2 with the cache off). After merging `main` into the branch, the combined suite passed 110/110 in 4 of 5 runs and e2e passed 3/3. In the remaining run, `app:test` exited with code 1 after reporting 34 tests from 6 files, and that failure did not reproduce. T5b-1 subsequently removed the unused module-loader assets.
 - Proposal draft: `docs/proposal/LumaLab_Proposal.docx` (title page + 3 pages, TNR 12, single spacing; page count checked by exporting through MS Word). **Team must rewrite it in their own words before submitting** (brief: >5% GenAI → −5).
 - Gate runs are tracked in issue #5. On the T480, Ahsan reported an average of about 15 FPS on the gesture page, said the tracking felt smooth enough and found nothing else wrong. Hamza's Legion run failed the gate on reliability (see Gate results). The UI is functional but plain, so a UI and UX refinement pass is planned.
 - **T4 Shading models, finishes and light types: merged in PR #6** (reviewed by Claude: `app:check` 124/124 and `app:e2e` 4/4 re-run with the moon cache off; SwiftShader screenshots inspected).
@@ -21,9 +21,43 @@ Only observed facts. Update in every PR.
 - **T11 Hosting: merged in PR #13. Live at https://lumalab-studio.pages.dev** (landing `/`, studio `/studio/`), deployed by GitHub Actions to Cloudflare Pages. On 2026-12-06 Claude checked production and the PR preview in headless Chromium. Both pages returned 200 with no console or page errors and no off-origin requests, `_headers` was applied, and the studio canvas rendered. The first CI run failed because moon needs the base branch, and it passed with a full-history checkout. Wrangler 4.108+ redirects AI-agent `pages` commands for new projects to Workers, so the project was created with `--force`. An interrupted first attempt left nothing behind, as checked through the Cloudflare API. **Feature freeze is now in effect.** On 2026-12-06 the team made T5b the one exception (issue #14).
 - Known nit: when the first-visit guide opens, its heading shows a focus rectangle (programmatic focus).
 - Tooling flake: on Windows, moon twice reported "Failed to kill child process" and failed a task (`app:test` once, `app:build` once). Both passed on an immediate re-run, and the same commands run directly passed. CI on Linux has not shown it.
-- **T5b Gesture: in progress (issue #14).** It is split into T5b-1 (hardening and retest) and T5b-2 (studio integration). Codex implements both, Claude reviews and Ahsan merges. Hamza runs the Legion retest and the real-camera checks.
+- **T5b-1.1 — Pinch reliability.** A development-only follow-up to [PR #15](https://github.com/SkinnyLadd/LumaLab/pull/15). The studio uses its existing controls. The real-camera retest of this revision is pending.
 
-## T5b-1
+## T5b-1.1 — Pinch reliability
+
+The spike now tracks palm translation while using finger separation to engage and release. Stable opening and closing each require at least three frames. Calibration checks pose duration, variation and separation. The recorder shows peak motion and actual finished attempts. Flag only an unintended first grab. The recorder automatically counts extra grabs in a trial and grabs between trials. Their sum with the manual flags is the historical accidental engagement metric.
+
+### Verification before hardware retest
+
+GPT-6.2 Sol implemented the change and regression tests. Codex reviewed the diff and independently replayed the original failure.
+
+- `moon run app:test -- src/input/gesture --maxWorkers=2` passed all 47 gesture tests. With Moon caching disabled and two Vitest workers, `moon run app:check` passed all seven tasks, including 276 tests. `moon run app:e2e -- --workers=2` passed all 17 Chromium tests.
+- At 25 Hz with the historical 0.478/0.774 thresholds, opening only the index finger with a stationary palm moved the marker 5.25° on `08e7792` and incorrectly passed a trial. The same synthetic input now produced 0° and failed the movement requirement. Deliberate palm translation passed at 15, 20, 25 and 30 Hz. A smaller 0.9% horizontal translation moved the marker 1.45° to 1.51°.
+- On `moon run app:dev -- --port 5187`, headless Chromium with a simulated camera and software rendering loaded local MediaPipe assets, released camera tracks on both stops and handled permission denial. Injected frames separately verified calibration, trial readiness, loss and recovery, accidental counts and the 20-trial completion rule.
+- The production build contained no spike page. A search of its JavaScript bundles found no `getUserMedia` or `HandLandmarker`. Static model and WASM files remain in the public assets.
+- These checks leave real-hand accuracy, physical GPU performance and webcam behaviour on both machines unverified for this revision.
+
+### Prior Legion results and decision
+
+Hamza tested `08e7792` with the GPU delegate. All three runs had zero recorded drift and jumps. The [original report](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-7871708457) also records successful checks for denial, camera unavailability, poor lighting, reacquisition and repeated starts and stops.
+
+| Condition | Passed | Accidental engages | Page FPS | Inference median / p95 (ms) | Tracking quality |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A, original background | 18/20 | 34 | 131.2 | 19.2 / 23.5 | 78.9% |
+| B, first controlled run | 19/20 | 28 | 133.5 | 19.2 / 23.5 | 78.9% |
+| B, controlled rerun | 18/20 | 7 | 179.2 | 13.8 / 19.5 | 90.3% |
+
+The best B run exceeded the limit of five accidental engagements. The team [cancelled studio integration](https://github.com/SkinnyLadd/LumaLab/issues/14#issuecomment-7871713412). The summaries do not identify the cause of those seven events.
+
+### Retest on the Legion
+
+Run `moon run app:dev` and open `http://localhost:5173/spike/gesture.html` in Chromium. Record the revision, machine, anonymous tester ID and calibration attempts. Use the original background A, then a plain backdrop with front lighting B. Reload and recalibrate for each condition.
+
+1. Wait for the ready prompt, select **Start trial**, pinch, move at least 5°, release and move the open hand for one second. Finish all attempts, including failures.
+2. Complete exactly 20 trials per condition. Copy both summaries before diagnostics. The B criteria are at least 18 passes, at most five combined accidental engagements, zero drift and zero jumps. Keep the results of each run.
+3. Reload for diagnostics. Check 60 seconds of open-hand movement, five stationary releases and their peak readings, large rotations, precise corrections and loss during a pinch. Record observations separately. Report T480 results if available.
+
+## T5b-1 — Historical implementation at `08e7792`
 
 The dev-only gesture spike waits for 100 ms of consecutive fresh frames below the engage threshold. It freezes the marker through dwell, re-baselines on the completing frame and releases immediately above the release threshold. Cancel, hand loss and a frame gap over 150 ms disarm engagement. An open hand is required to rearm.
 
@@ -49,15 +83,7 @@ The installed MediaPipe 1.3.0 resolver selects the classic loader and WASM with 
 
 All three MediaPipe requests returned HTTP 200 from `http://localhost:5175`. The paths were `/mediapipe/wasm/vision_wasm_internal.js`, `/mediapipe/wasm/vision_wasm_internal.wasm` and `/mediapipe/hand_landmarker.task`. The smoke script and its output are in the ignored `app/e2e/test-results/t5b1/` directory.
 
-Real webcams, calibration with real hands, physical GPU behavior and FPS on the T480 and Legion, and the human reliability retest remain unverified. The fake-camera smoke used software rendering. The SDK does not expose a model handle when `createFromOptions` rejects. The adapter closes any model it receives after its camera session was stopped.
-
-### Retest protocol for Hamza
-
-1. Start `moon run app:dev` and open `http://localhost:5173/spike/gesture.html` in Chromium. If the port is occupied, run `moon run app:dev -- --port 5175` and use that port. Use an anonymised person ID. Reload before each person and each condition so the recorder starts empty.
-2. Run **A: original background** and then **B: plain backdrop, front light**. For each condition, enter that label in **Condition**, start the camera and select **Calibrate** with an open hand. Follow the open-hand and pinch countdowns. If the spike still reports default thresholds, repeat calibration and record any difficulties.
-3. Follow the T5a trial procedure for each condition. Run 20 intentional trials beginning with an open hand. Start each trial, pinch, move the marker at least 5°, release, and move the open hand for one second to check for drift. Flag an unintended engage and finish every attempt, including failures.
-4. Select **Copy results** before running edge cases. Save both summaries verbatim with machine, person ID and notes. In B, the bar is **at least 18/20 passes, at most 5 accidental engages, 0 drift and 0 jumps**. Record the FPS, inference times and tracking quality from each summary.
-5. In separate runs, repeat the T5a checks for denied permission, no camera, poor lighting, loss and reacquisition while pinched, and repeated starts and stops. Record the outcomes. T5b-2 follows after review, merge and a retest that meets the bar.
+The fake-camera smoke used software rendering. The SDK does not expose a model handle when `createFromOptions` rejects. The adapter closes any model it receives after its camera session was stopped. See the subsequent Legion results above.
 
 ## T10
 
@@ -320,16 +346,13 @@ Notes:
 - Gesture gate (Day 2): **failed on reliability.**
   - **T480:** averaged about 15 FPS, below the gate's more than 30 FPS criterion. Ahsan judged it smooth enough. Trial counts were not reported.
   - **Legion (Hamza, issue #5):** 20 of 24 finished trials passed (83%; the bar is 18/20), with 31 accidental engages in 50 engage–move–release cycles. FPS (81.5), drift (0) and jumps (0) met the criteria.
-- **G1 decision (team, 2026-12-06):** ship G1 anyway, off by default, as an override and not a gate pass.
-  - **Working explanation:** low contrast between the hand and the background. This is a hypothesis and has not been tested.
-  - **Code observations:** the spike used the default pinch thresholds without calibration and engaged on a single frame below the threshold.
-  - **Next step:** T5b-1 addresses both and reruns the trials before integration (issue #14).
+- **G1 decision.** The team approved hardening and a retest on 2026-12-06. The subsequent Legion results and 2026-12-19 decision are recorded under T5b-1.1.
 
 ## T5a gesture gate
 
 **Gate run on both machines and failed on reliability.** The results are in the table below, and the team's decision is under Gate results.
 
-The T480 page loop averaged about 15 FPS. Inference runs synchronously on the main thread inside that loop, so if T5b integrated it unchanged, the studio's frame rate would likely drop by a similar amount while gesture is on. T5b-1 tries the GPU delegate, and T5b-2 measures the studio's FPS with gesture enabled.
+The original T480 page loop averaged about 15 FPS with synchronous main-thread inference. T5b-1 added the GPU delegate. The studio has no gesture-enabled FPS measurement.
 
 The spike runs from the dev server with a local MediaPipe model and CPU inference. Its light marker and trial totals live in the page. The production build has no spike entry point or camera integration. The model and WASM are copied as unreferenced static assets by Vite's public-directory handling. Attribution and hashes are in [ATTRIBUTION.md](ATTRIBUTION.md).
 

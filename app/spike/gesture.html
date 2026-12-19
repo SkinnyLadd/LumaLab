@@ -43,7 +43,7 @@
         <p id="quality-advice" role="status" hidden>
           Use a plain background and light your hand from the front.
         </p>
-        <p id="performance">Page loop — FPS · Inference median — ms · 95th percentile — ms</p>
+        <p id="performance">Page FPS — · Inference median — ms · 95th percentile — ms</p>
       </section>
       <section aria-labelledby="trials-heading">
         <h2 id="trials-heading">Trial recorder</h2>
@@ -51,13 +51,14 @@
           <li>
             Reload before each condition and person. Start the camera and select
             <strong>Calibrate</strong> with your hand open. Hold each pose until the countdown
-            changes. Start each of the 20 intentional trials with an open hand and press
-            <strong>Start trial</strong>.
+            changes. For each of the 20 trials, hold your hand open until you see “Ready to pinch,”
+            then press <strong>Start trial</strong>.
           </li>
           <li>
-            Pinch, move the marker at least 5°, then release. Move your open hand for one second and
-            check that the marker holds. Flag any unintended engage during the trial. Press
-            <strong>Finish trial</strong> even if the gesture failed.
+            Pinch and move the marker at least 5°. Watch for marker movement as you open your
+            fingers. Once the page reports release, move your open hand for one second and check for
+            drift. Flag the first grab only if it was unintended. Extra grabs are counted
+            automatically. Press <strong>Finish trial</strong> after every attempt.
           </li>
           <li>
             Enter the condition and copy the results. Condition B (plain backdrop, front light)
@@ -74,13 +75,14 @@
         <input id="condition" type="text" placeholder="A: original background" />
         <div class="buttons">
           <button id="trial" type="button" disabled>Start trial</button>
-          <button id="accidental" type="button" disabled>Flag accidental engage</button>
+          <button id="accidental" type="button" disabled>Flag first grab</button>
           <button id="copy" type="button">Copy results</button>
         </div>
         <p id="counts"></p>
+        <p id="peak"></p>
         <p id="trial-status" role="status"></p>
         <label for="result">Plain-text results</label>
-        <textarea id="result" rows="10" readonly></textarea>
+        <textarea id="result" rows="14" readonly></textarea>
         <p id="copy-status" role="status"></p>
       </section>
     </main>
