@@ -17,7 +17,7 @@ Delegation: Claude dispatches implementation tickets to Codex through the Codex 
 | T6  | Challenges, reference preview, resets, light sweep                    | 3   | T3                          |
 | T5b-1 | Gesture hardening + retest                                          | 5   | T5a                         |
 | T5b-1.1 | Pinch reliability fix for the development prototype | 5 | T5b-1 |
-| T5b-2 | Gesture studio integration (cancelled) | — | Separate team decision required |
+| T5b-2 | Optional studio hand control | 5 | T5b-1.1, T11, scope override |
 | T7  | Tutor: learner model, hints, adaptive tolerance, misconceptions       | 4   | T6                          |
 | T8a | Frustration-aware help, a11y, perf, offline                          | 4   | T7                          |
 | T8b | Redesign (direction E) + onboarding                                   | 4   | T8a                         |
@@ -78,7 +78,7 @@ Docs, conventions, proto/moon/pnpm toolchain, Vite + React + TS placeholder, ESL
 
 ### T5b — Gesture (issue #14)
 
-The [T5b-1 retest](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-7871708457) exceeded the limit on accidental engagements. The team [closed T5b-2](https://github.com/SkinnyLadd/LumaLab/issues/14#issuecomment-7871713412). The approved follow-up during the freeze is a single fix PR for the development prototype.
+The [T5b-1 retest](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-7871708457) exceeded the limit on accidental engagements. The team [closed T5b-2](https://github.com/SkinnyLadd/LumaLab/issues/14#issuecomment-7871713412). On 2026-12-20 Ahsan approved T5b-2 as a specific exception to the gate and freeze after [PR #17](https://github.com/SkinnyLadd/LumaLab/pull/17). The original gate result stands.
 
 - **T5b-1: Hardening and retest.**
   - **Goal:** an engage dwell of about 100 ms in `PinchMachine` and a `cancel()` method; confidence gating and a minimum palm size in `CameraAdapter` and `measureHand`; calibration on the spike page; the GPU delegate with a CPU fallback; a tracking-quality readout with setup advice; and removal of the unused module-loader WASM if only the classic loader runs.
@@ -88,14 +88,14 @@ The [T5b-1 retest](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-
   - **Goal** — Move the marker with the palm centre, confirm both opening and pinching over multiple frames, reject unreliable calibrations and distinguish accidental engagement types.
   - **Allowed** — `src/input/gesture/**`, `spike/**`, STATUS, ARCHITECTURE §10, PLAN and the gesture decision in PROJECT_CONTEXT.
   - **Acceptance** — A stationary palm with moving fingers cannot pass the movement trial. Intentional motion works at 15 and 30 Hz. Loss, release and cancellation freeze movement until a fresh open hand and pinch. Summaries show actual completed attempts and the original combined accidental count. The separate Legion retest uses the criteria above.
-- **T5b-2 — Studio integration (cancelled).** The original scope below is retained for reference.
+- **T5b-2 — Studio integration.**
   - **Goal:**
     - the `setGestureStatus` command, where engaging stops the sweep, and gesture light commands are ignored during reference preview;
     - a `gestureController` that loads MediaPipe lazily, samples with `requestVideoFrameCallback`, and stops on disable, unmount or a hidden page;
     - a `GesturePanel` that is off by default, explains privacy before the permission prompt, and has a preview, status text, calibration, a skippable practice and a fallback suggestion;
     - a light marker that changes while engaged, and a Guide entry.
-  - **Allowed:** `src/input/gesture/**`, `src/domain/**` (gesture commands and rules only), `src/ui/**`, `src/app/**`, `src/graphics/**` (marker state only), `src/styles/**`, `e2e/**`, the Playwright config, `docs/STATUS.md` and ARCHITECTURE §4, §5 and §10.
-  - **Acceptance:** reducer, controller and panel tests. Playwright with a fake camera covers enabling, disabling and denial, and every existing journey stays green. Humans record the real-camera journey, studio FPS (gesture off, idle and engaged) and the edge cases in STATUS.
+  - **Approved scope** — `src/input/gesture/**`, gesture commands and reducer rules in `src/domain/**`, `src/ui/**`, `src/app/**`, marker state in `src/graphics/**`, `src/styles/**`, `studio/index.html` for local-only connections, tests and Playwright configuration. Update STATUS, ARCHITECTURE, PLAN, PROJECT_CONTEXT, ATTRIBUTION and the README.
+  - **Acceptance** — Exercise input priority, calibration, gesture motion and recovery in reducer, controller, panel and renderer tests. Verify lazy loading, offline use, startup, shutdown, permission refusal and the existing journeys in Chromium. Record real-camera observations separately, including studio performance with the camera off, idle and moving the light.
 
 ### T7 — Tutor (+ T6 follow-up)
 
@@ -153,6 +153,6 @@ The [T5b-1 retest](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-
 
 Usability script, consent text, task sheet, results template, report outline with CLO traceability, attribution list, demo script.
 
-- **Gesture evaluation** — Report the prototype trials separately from the camera-free studio sessions. A gesture versus slider comparison in the studio depends on a future integration decision.
-- **Report:** covers the failed gate, the T5b-1 changes and the retest results.
-- **Demo** — Use the studio’s light controls. Identify any separate webcam demonstration as a development prototype.
+- **Gesture evaluation** — Compare positioning the same light with hand control and conventional controls. Alternate which method participants try first. Use a plain backdrop and front lighting, calibrate first, and record success, time, unintended grabs, corrections and comfort. Keep development trials separate from participant data. Allow camera-free participation.
+- **Report** — Include the failed gate, changes, measured retest results and the integration decision. Distinguish synthetic evidence from observed use.
+- **Demo** — Demonstrate the optional pinch in the studio. Keep the plot, faders and keyboard available throughout.

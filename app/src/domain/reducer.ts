@@ -18,7 +18,7 @@ function updateLight(
   changes: Partial<LightState>,
   source: InputSource,
 ): StudioState {
-  if (source === 'gesture' && state.gesture !== 'engaged') return state;
+  if (source === 'gesture' && (state.gesture !== 'engaged' || state.referencePreview)) return state;
 
   const nextLight = { ...state.light, ...changes };
   const light =
@@ -48,6 +48,9 @@ export function reduce(state: StudioState, command: Command, now: number): Studi
   if (next.mode !== 'challenge' || !challengeId) return next;
 
   if (command.type === 'tutorLoad') return next;
+  if (command.type === 'setGestureStatus') return next;
+  if ('source' in command && next.light === state.light && command.source === 'gesture')
+    return next;
   if (command.type === 'setMode' && next === state) return state;
   const tick = command.type === 'tutorTick';
   const userActivity = !tick && !('source' in command && command.source === 'sweep');
@@ -73,6 +76,13 @@ export function reduce(state: StudioState, command: Command, now: number): Studi
 function reduceStudio(state: StudioState, command: Command, now: number): StudioState {
   if ('source' in command && command.source === 'sweep' && !state.sweep.playing) return state;
   switch (command.type) {
+    case 'setGestureStatus':
+      if (command.status === state.gesture) return state;
+      return {
+        ...state,
+        gesture: command.status,
+        sweep: command.status === 'engaged' ? stopSweep(state.sweep) : state.sweep,
+      };
     case 'selectObject':
       if (command.id === state.selectedObjectId) return state;
       return { ...state, selectedObjectId: command.id };
@@ -166,6 +176,7 @@ function reduceStudio(state: StudioState, command: Command, now: number): Studio
         sweep: { playing: true, startedAt: now, startAzimuthDeg: state.light.azimuthDeg },
       };
     case 'pauseSweep': {
+      if (!state.sweep.playing) return state;
       const next = updateLight(
         state,
         { azimuthDeg: normaliseAzimuth(command.azimuthDeg) },

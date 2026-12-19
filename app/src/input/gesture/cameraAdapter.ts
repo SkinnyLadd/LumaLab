@@ -21,7 +21,7 @@ interface CameraSession {
   lastVideoTime: number;
 }
 
-interface CameraCallbacks {
+export interface CameraCallbacks {
   onStatus(status: CameraStatus): void;
   onFrame(frame: GestureFrame, inferenceMs: number): void;
 }
@@ -29,6 +29,7 @@ interface CameraCallbacks {
 const FRAME_INTERVAL_MS = 1000 / 30;
 const MIN_CONFIDENCE = 0.7;
 const ASSET_PATH = `${import.meta.env.BASE_URL}mediapipe`;
+let modelLoading: Promise<void> | undefined;
 
 export function toGestureFrame(
   result: Pick<HandLandmarkerResult, 'landmarks' | 'handedness'>,
@@ -68,7 +69,6 @@ function cameraFailure(error: unknown): string {
 
 export class CameraAdapter {
   private session: CameraSession | undefined;
-  private modelLoading: Promise<void> | undefined;
   private disposed = false;
   private readonly quality = new TrackingQuality();
 
@@ -121,14 +121,14 @@ export class CameraAdapter {
       return;
     }
 
-    // The classic loader uses a global ModuleFactory while it initializes. A quick restart
-    // can acquire video immediately, then waits for the previous model setup to finish.
-    if (this.modelLoading) await this.modelLoading;
-    if (this.session !== session) return;
-    const loading = this.loadModel(session);
-    this.modelLoading = loading;
+    // The classic loader uses a global ModuleFactory. Serialize across quick restarts,
+    // including sessions started by a replacement adapter after unmount.
+    const loading = (modelLoading ?? Promise.resolve()).then(() => {
+      if (this.session === session) return this.loadModel(session);
+    });
+    modelLoading = loading;
     await loading;
-    if (this.modelLoading === loading) this.modelLoading = undefined;
+    if (modelLoading === loading) modelLoading = undefined;
   }
 
   private async loadModel(session: CameraSession): Promise<void> {
@@ -166,7 +166,7 @@ export class CameraAdapter {
     } catch {
       this.fail(
         session,
-        'The local hand tracking model or WebAssembly could not load. Restart the dev server and try again.',
+        'The hand tracking model could not load. Retry the camera or reload the studio.',
       );
     }
   }

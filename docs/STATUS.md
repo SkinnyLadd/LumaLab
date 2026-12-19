@@ -2,7 +2,7 @@
 
 Only observed facts. Update in every PR.
 
-## Current state (2026-12-19)
+## Current state (2026-12-20)
 
 - **T0 Repo foundation: done** (Claude, committed directly to `main` as the bootstrap, per team decision).
 - **T1 Domain core + store: merged in PR #1.** Includes scene and challenge setup data, light and shadow geometry, command arbitration, and the external store with a React selector hook.
@@ -21,7 +21,30 @@ Only observed facts. Update in every PR.
 - **T11 Hosting: merged in PR #13. Live at https://lumalab-studio.pages.dev** (landing `/`, studio `/studio/`), deployed by GitHub Actions to Cloudflare Pages. On 2026-12-06 Claude checked production and the PR preview in headless Chromium. Both pages returned 200 with no console or page errors and no off-origin requests, `_headers` was applied, and the studio canvas rendered. The first CI run failed because moon needs the base branch, and it passed with a full-history checkout. Wrangler 4.108+ redirects AI-agent `pages` commands for new projects to Workers, so the project was created with `--force`. An interrupted first attempt left nothing behind, as checked through the Cloudflare API. **Feature freeze is now in effect.** On 2026-12-06 the team made T5b the one exception (issue #14).
 - Known nit: when the first-visit guide opens, its heading shows a focus rectangle (programmatic focus).
 - Tooling flake: on Windows, moon twice reported "Failed to kill child process" and failed a task (`app:test` once, `app:build` once). Both passed on an immediate re-run, and the same commands run directly passed. CI on Linux has not shown it.
-- **T5b-1.1 — Pinch reliability.** A development-only follow-up to [PR #15](https://github.com/SkinnyLadd/LumaLab/pull/15). The studio uses its existing controls. The real-camera retest of this revision is pending.
+- **T5b-1.1 — Pinch reliability** merged in [PR #17](https://github.com/SkinnyLadd/LumaLab/pull/17) at `a7bed17`. Its real-camera retest is pending.
+- **T5b-2 — Studio hand control** implemented on the feature branch. On 2026-12-20 Ahsan approved an exception to the gesture gate and freeze. The earlier [Legion results](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-7871708457) and [decision to cancel](https://github.com/SkinnyLadd/LumaLab/issues/14#issuecomment-7871713412) remain part of the record.
+
+## T5b-2 — Optional studio hand control
+
+Open `/studio/` and turn on **Hand control (camera)** under Light. Choose calibration or defaults. An open hand arms the grip. Pinch and move the palm to change direction and height. Opening the fingers holds the lamp in place. The practice tip can be skipped. Manual light input releases a grip, and the Guide and reference preview suspend control. Disabling hand control or hiding the page ends the camera session. The proposal anticipated adapting calibration across visits. The implemented thresholds last only for the current session.
+
+### Automated verification
+
+- With Moon caching disabled and two Vitest workers, `moon run app:check` completed all seven tasks and passed 305 tests in 32 files. `moon run app:e2e -- --workers=2` passed all 20 Chromium tests, including three new gesture journeys. An earlier run timed out polling the live video track after five seconds. The real SDK test now allows 30 seconds for each assertion on software rendering.
+- The initial production studio JS and CSS grew from 857,069 to 875,483 decoded bytes in local Chromium. The camera adapter and SDK chunk, model and WASM loaded only on enable. The diagnostic spike remains outside the production pages.
+
+### Independent checks
+
+- On the development server (`moon run app:dev -- --port 5188`), a temporary Chromium test supplied synthetic hand frames to the real controller, reducer and renderer. It calibrated the two poses, observed no movement from a stationary release, and verified keyboard takeover, tracking expiry, Guide and preview interruption, and challenge reset. In Match the reference light, the hand input reached a displayed 300° azimuth and 30° height. Setting brightness to 1.4× by keyboard then produced a pass.
+- On a local production build, headless Chromium used the real MediaPipe runtime with simulated video and software rendering. The studio loaded the local model and classic WASM on request. The simulated feed without a hand triggered calibration recovery. Switching off and simulating a hidden tab each ended the video track. On return the camera stayed off. A simulated denial left keyboard control working. The page policy blocked SDK metrics. No off-origin requests or uncaught page errors were observed.
+- Inspected the interface at laptop width, a narrow viewport and with forced colours. Checked for horizontal overflow at 1366, 1120, 680 and 420 CSS pixels. Review found a misleading switch state after denial and premature grip instructions before setup. Sol corrected both and Codex rechecked the flows in Chromium.
+
+### Remaining hardware observations
+
+- Repeat both 20-trial development runs below on the Legion. Keep the two summaries separate from studio observations.
+- In the studio, record browser and revision, calibration attempts, ease of fine positioning, accidental grabs, drift, and any jump when the hand returns still pinched. Try a challenge, preview, conventional takeover, repeated toggles, poor lighting and leaving the page.
+- Compare the development sweep FPS with the camera off and on without a grip. The FPS badge only measures sweep playback. For active movement measure draw cadence separately from inference frequency, since engaging stops the sweep. Use the Legion at 1080p and the T480 if available. Physical camera reliability, hardware FPS and comfort remain unverified.
+- T9 can compare the same positioning task with conventional and hand controls, alternating the order. Keep the camera optional and the conventional demo available.
 
 ## T5b-1.1 — Pinch reliability
 

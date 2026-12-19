@@ -12,7 +12,7 @@ Product source of truth. Decisions here were agreed by the team on 2026-12-04/05
 
 ## 2. Product
 
-**LumaLab — an adaptive hands-on studio for learning light and materials.** A guided real-time 3D studio in the browser for introductory graphics students and novice digital artists. Learners move a light and change surfaces, see the result immediately, and complete short challenges. An on-device tutor adapts hints and difficulty to them. A separate development prototype tests webcam pinch control for moving a light marker. It is a learning tool, not a 3D editor.
+**LumaLab — an adaptive hands-on studio for learning light and materials.** A guided real-time 3D studio in the browser for introductory graphics students and novice digital artists. Learners move a light and change surfaces, see the result immediately, and complete short challenges. An on-device tutor adapts hints and difficulty to them. Learners can also opt in to moving the light with a one-hand pinch in Explore and Challenges.
 
 Problem hypothesis, to be checked with users rather than assumed: novices struggle to connect lighting and shading parameters to what they see.
 
@@ -45,19 +45,19 @@ Rule: a feature ships **complete or not at all**. Nothing half-built, and nothin
 | I2  | Misconception detection | Rules over the attempt log, e.g. light moved toward the desired shadow position; intensity changed to fix a direction error; Gouraud/Phong highlight confusion. Gives a targeted explanation                                                                    |
 | I3  | Frustration-aware help  | Behaviour signals only (rapid failed attempts, repeated resets, idle time) → help offer. No facial/emotion recognition                                                                                                                                          |
 
-### Gesture (gated)
+### Optional hand control
 
 G1: one-hand pinch-and-move light control. Off by default. Pinch (thumb–index distance normalised by palm size, with hysteresis) engages; relative hand motion maps to azimuth/elevation; release holds the light. Re-baselines on each engage. Per-user calibration of the pinch threshold; One Euro filter (Casiez et al., 2012) for speed-adaptive smoothing; suggests sliders after repeated tracking loss or accidental engagements. States: off, requesting, denied/unavailable/error, looking for hand, ready, engaged, tracking lost. On loss: freeze light, end engagement, require a fresh pinch. Any conventional light input ends engagement. MediaPipe Hand Landmarker (pre-trained, not ours), model and WASM bundled locally. Frames and landmarks are never uploaded or stored; tracks stop when disabled.
 
-**Gate (Day 2):** on both the T480 and the Legion, 18/20 intentional engage/move/release trials succeed, with no drift after release, no jump on reacquire, and the app still above 30 FPS. Also check: camera denied, no camera, poor lighting, repeated toggling. Record real results only. If the gate fails, G1 is cut (team decision) and the app ships without it.
+**Original gate (Day 2)** required 18 successful trials out of 20 on both the T480 and the Legion, with no drift after release, no jump on reacquisition and a frame rate above 30 FPS. The team would also check denial, a missing camera, poor lighting and repeated toggling. The original decision was to cut G1 if it failed this test.
 
 **Gate history.** The first Legion run passed 20 of 24 trials with 31 accidental engagements. On 2026-12-06 the team approved hardening and a retest before integration. The [controlled Legion rerun](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-7871708457) passed 18/20 with zero drift and jumps, but seven accidental engagements exceeded the limit of five. On 2026-12-19 the team [cancelled studio integration](https://github.com/SkinnyLadd/LumaLab/issues/14#issuecomment-7871713412).
 
-**Current scope.** T5b-1.1 is a reliability fix for the development prototype. The team will use the same criteria for the next retest. Bringing hand control into the studio requires a separate decision.
+**Scope decision (2026-12-20).** After the [pinch reliability fix](https://github.com/SkinnyLadd/LumaLab/pull/17), Ahsan approved optional studio integration as a specific exception to the gate and feature freeze. Real-hand reliability still needs measurement. The prototype remains available for controlled trials. Calibration lasts for the current camera session only, even though the proposal anticipated adaptation across visits.
 
 ### Cut order if late
 
-I3 → light types beyond spot → G1 (if gate failed or unstable) → fewer I2 rules. Never cut: conventional controls, recovery/reset, evaluation, demo readiness.
+I3 → light types beyond spot → G1 (if unstable) → fewer I2 rules. Never cut: conventional controls, recovery/reset, evaluation, demo readiness.
 
 ### Out of scope
 
@@ -82,7 +82,7 @@ Accounts, backend, database, cloud inference, LLM/chatbot, model import, general
 ## 6. Evaluation
 
 - Before/early: 3 short user interviews; peer walkthrough of the vertical slice.
-- Day 5: 5 non-team peers, about 15 min each. Tasks: select and change a surface; complete challenge 1; match the reference; recover view/stop the animation; if G1 ships, position the light with gesture vs sliders (counterbalanced). Measure unassisted success, time, errors, help requests, 1–7 ease rating and notes. Consent, anonymised, no video recorded.
+- Day 5: 5 non-team peers, about 15 min each. Tasks: select and change a surface; complete challenge 1; match the reference; recover view/stop the animation; position the light with gesture vs sliders (counterbalanced). Measure unassisted success, time, errors, help requests, 1–7 ease rating and notes. Consent, anonymised, no video recorded.
 - Record observation → change → retest. Never fabricate results; don't overclaim from small samples.
 - Targets (team-set, not rubric): ≥4/5 unassisted completions per core task; ≥30 FPS on the Legion at 1080p (report T480 numbers as measured); a 20-minute demo with no crash or slowdown; all core tasks with the camera refused.
 

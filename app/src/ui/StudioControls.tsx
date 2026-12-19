@@ -2,13 +2,20 @@ import type { StudioStore } from '../store/createStore';
 import { useStudio } from '../store/useStudio';
 import { cueFor } from '../tutor/cues';
 import { cueLabel } from './cueLabel';
+import { GesturePanel } from './GesturePanel';
 import { LightControls } from './LightControls';
 import { LightTypeControls } from './LightTypeControls';
 import { ObjectSelection } from './ObjectSelection';
 import { SurfaceControls } from './SurfaceControls';
 import { SweepControl } from './SweepControl';
 
-export function StudioControls({ store }: { store: StudioStore }) {
+export function StudioControls({
+  store,
+  gesture,
+}: {
+  store: StudioStore;
+  gesture: GestureController;
+}) {
   const cue = useStudio(cueFor);
   const selected = useStudio((state) => state.selectedObjectId);
   const label = cueLabel(cue);
@@ -25,6 +32,7 @@ export function StudioControls({ store }: { store: StudioStore }) {
         data-cued={lightCue || undefined}
       >
         <h2 id="light-title">Light</h2>
+        <GesturePanel controller={gesture} />
         {lightCue && <p className="cue-label">{label}</p>}
         <LightControls store={store} cueControls={lightControls} />
         <LightTypeControls dispatch={store.dispatch} />
@@ -49,3 +57,4 @@ export function StudioControls({ store }: { store: StudioStore }) {
     </aside>
   );
 }
+import type { GestureController } from '../input/gesture/gestureController';

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Shortcuts } from './Shortcuts';
 
 export const ONBOARDING_KEY = 'lumalab.onboarding.v1';
@@ -11,20 +11,21 @@ function firstVisit() {
   }
 }
 
-export function Onboarding() {
+export function Onboarding({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
   const [showOnFirstVisit] = useState(firstVisit);
   const guide = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
 
-  function openGuide() {
+  const openGuide = useCallback(() => {
+    onOpenChange?.(true);
     dialog.current?.showModal();
     title.current?.focus();
-  }
+  }, [onOpenChange]);
 
   useEffect(() => {
     if (showOnFirstVisit) openGuide();
-  }, [showOnFirstVisit]);
+  }, [openGuide, showOnFirstVisit]);
 
   function dismiss() {
     try {
@@ -33,6 +34,7 @@ export function Onboarding() {
       // Dismissal still works for this visit if the browser blocks storage.
     }
     dialog.current?.close();
+    onOpenChange?.(false);
     guide.current?.focus();
   }
 
@@ -74,6 +76,11 @@ export function Onboarding() {
             for feedback.
           </li>
         </ol>
+        <p>
+          <strong>Try hand control.</strong> Turn on the camera under Light. Pinch to grip the lamp,
+          move your hand, then release to hold its position. You can switch off and use the sliders
+          or keyboard anytime.
+        </p>
         <Shortcuts />
         <button className="primary" type="button" onClick={dismiss}>
           Start exploring
