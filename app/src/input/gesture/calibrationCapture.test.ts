@@ -1,71 +1,65 @@
 ﻿import { describe, expect, it } from 'vitest';
-import { calibrate, DEFAULT_THRESHOLDS } from './calibration';
-import { CalibrationCapture } from './calibrationCapture';
+import { commandHand, hand } from '../../test/gestureCamera';
+import { calibrate } from './calibration';
+import {
+  CALIBRATION_HOLD_MS,
+  CALIBRATION_STEPS,
+  CalibrationCapture,
+  type CalibrationPose,
+} from './calibrationCapture';
 
-function hand(t: number, ratio: number, palm = 0.25) {
-  const landmarks = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.5 }));
-  landmarks[0] = { x: 0.5, y: 0.5 + palm };
-  landmarks[4] = { x: 0.5 - (ratio * palm) / 2, y: 0.5 };
-  landmarks[8] = { x: 0.5 + (ratio * palm) / 2, y: 0.5 };
-  return { t, landmarks, aspectRatio: 1 };
+function observation(pose: CalibrationPose, time: number) {
+  return pose === 'pinched' ? hand(time, 0.18) : commandHand(time, pose);
+}
+
+function hold(capture: CalibrationCapture, pose: CalibrationPose, start: number): number {
+  for (let elapsed = 0; elapsed <= CALIBRATION_HOLD_MS; elapsed += 100) {
+    const time = start + elapsed;
+    capture.record(observation(pose, time), time);
+  }
+  return start + CALIBRATION_HOLD_MS + 100;
 }
 
 describe('CalibrationCapture', () => {
-  it('switches poses at 1.5 s and ends at 3 s', () => {
+  it('advances through one stable recognition window per function', () => {
     const capture = new CalibrationCapture(100);
-    expect(capture.progress(90)).toBeNull();
-    expect(capture.progress(100)).toEqual({ pose: 'open', remainingMs: 1500 });
-    expect(capture.progress(1599)).toEqual({ pose: 'open', remainingMs: 1 });
-    expect(capture.progress(1600)).toEqual({ pose: 'pinched', remainingMs: 1500 });
-    expect(capture.progress(3099)).toEqual({ pose: 'pinched', remainingMs: 1 });
-    expect(capture.progress(3100)).toBeNull();
+    let time = 100;
+    CALIBRATION_STEPS.forEach((pose, index) => {
+      expect(capture.progress(time)).toMatchObject({
+        pose,
+        step: index + 1,
+        total: CALIBRATION_STEPS.length,
+        holding: false,
+      });
+      time = hold(capture, pose, time);
+    });
+    expect(capture.complete).toBe(true);
+    expect(capture.progress(time)).toBeNull();
+    expect(calibrate(capture.samples)).toMatchObject({ reason: null });
   });
 
-  it('uses capture timestamps and keeps only fresh, valid, distinct samples after each settling interval', () => {
-    const capture = new CalibrationCapture(100);
-    capture.record(hand(80, 0.8), 100);
-    capture.record(hand(399, 0.75), 399);
-    capture.record(hand(400, 0.75), 400);
-    capture.record(hand(550, 0.5), 701);
-    capture.record(hand(1599, 0.625), 1610);
-    capture.record(hand(1599, 0.1), 1610);
-    capture.record(hand(1580, 0.1), 1610);
-    capture.record(hand(1899, 0.125), 1899);
-    capture.record(hand(1900, 0.125), 1900);
-    capture.record({ none: true, t: 2000 }, 2000);
-    capture.record(hand(2100, 0.1, 0.02), 2100);
-    capture.record(hand(2500, 0.5), 2499);
-    capture.record(hand(3099, 0.125), 3110);
-    capture.record(hand(3100, 0.4), 3110);
-    expect(capture.samples).toEqual({
-      open: [
-        { t: 400, ratio: 0.75 },
-        { t: 1599, ratio: 0.625 },
-      ],
-      pinched: [
-        { t: 1900, ratio: 0.125 },
-        { t: 3099, ratio: 0.125 },
-      ],
-    });
-    expect(calibrate(capture.samples).thresholds).toBe(DEFAULT_THRESHOLDS);
+  it('restarts only the current step after a wrong pose or tracking gap', () => {
+    const capture = new CalibrationCapture(0);
+    capture.record(commandHand(0, 'open'), 0);
+    capture.record(commandHand(100, 'open'), 100);
+    capture.record(commandHand(200, 'point'), 200);
+    expect(capture.progress(200)).toMatchObject({ pose: 'open', holding: false });
+
+    capture.record(commandHand(300, 'open'), 300);
+    capture.record(commandHand(400, 'open'), 400);
+    expect(capture.progress(551)).toMatchObject({ pose: 'open', holding: false });
+    const next = hold(capture, 'open', 600);
+    expect(capture.progress(next)).toMatchObject({ pose: 'pinched', step: 2 });
   });
 
-  it.each([15, 30])('can retry after an interrupted capture and calibrate at %s Hz', (hz) => {
-    const interrupted = new CalibrationCapture(0);
-    for (let t = 0; t < 1300; t += 1000 / hz) interrupted.record(hand(t, 0.85), t);
-    expect(calibrate(interrupted.samples)).toEqual({
-      thresholds: DEFAULT_THRESHOLDS,
-      reason: 'Too few steady samples for pinched hand.',
-    });
-
-    const retry = new CalibrationCapture(4000);
-    for (let elapsed = 0; elapsed < 3000; elapsed += 1000 / hz) {
-      const t = 4000 + elapsed;
-      retry.record(hand(t, elapsed < 1500 ? 0.85 : 0.18), t);
-    }
-    const result = calibrate(retry.samples);
-    expect(result.reason).toBeNull();
-    expect(result.thresholds.engage).toBeCloseTo(0.314);
-    expect(result.thresholds.release).toBeCloseTo(0.515);
+  it('rejects stale, duplicate, future and missing-hand frames', () => {
+    const capture = new CalibrationCapture(100);
+    capture.record(commandHand(90, 'open'), 100);
+    capture.record(commandHand(100, 'open'), 99);
+    capture.record(commandHand(100, 'open'), 251);
+    capture.record({ none: true, t: 110 }, 110);
+    capture.record(commandHand(100, 'open'), 100);
+    expect(capture.progress(110)).toMatchObject({ pose: 'open', holding: false });
+    expect(capture.samples).toEqual({ open: [], pinched: [] });
   });
 });
