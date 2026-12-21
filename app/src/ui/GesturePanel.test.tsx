@@ -159,7 +159,7 @@ it('offers retry and defaults for rejected capture and interrupts recalibration 
   expect(screen.getByText('Point: next object')).toBeVisible();
   expect(screen.getByText('Thumbs up: next light type')).toBeVisible();
   expect(screen.getByText('V sign: next shading type')).toBeVisible();
-  expect(screen.getByText('Closed fist: matte or glossy')).toBeVisible();
+  expect(screen.getByText('Three fingers: matte or glossy')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Skip practice' }));
   expect(screen.queryByRole('button', { name: 'Skip practice' })).not.toBeInTheDocument();
   fireEvent.click(recalibrate);

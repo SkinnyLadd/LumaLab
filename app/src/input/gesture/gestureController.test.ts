@@ -94,7 +94,7 @@ describe('studio hand control', () => {
     { pose: 'point', command: 'selectObject', message: 'cube selected' },
     { pose: 'thumbsUp', command: 'setLightType', message: 'point light selected' },
     { pose: 'victory', command: 'setShading', message: 'pbr shading applied to sphere' },
-    { pose: 'fist', command: 'setFinish', message: 'matte finish applied to sphere' },
+    { pose: 'threeFingers', command: 'setFinish', message: 'matte finish applied to sphere' },
   ] as const)('applies one $command command after a deliberate $pose hold', async (testCase) => {
     const { gesture, store, dispatch, pose, armCommands, holdCommand, start } = setup();
     await start();
@@ -107,7 +107,7 @@ describe('studio hand control', () => {
       surfaces: {
         sphere: {
           shading: testCase.pose === 'victory' ? 'pbr' : 'phong',
-          finish: testCase.pose === 'fist' ? 'matte' : 'glossy',
+          finish: testCase.pose === 'threeFingers' ? 'matte' : 'glossy',
         },
       },
     });

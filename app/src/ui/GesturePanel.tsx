@@ -112,9 +112,7 @@ export function GesturePanel({ controller }: { controller: GestureController }) 
               <li>
                 <span aria-hidden="true">✌</span> V sign: next shading type
               </li>
-              <li>
-                <span aria-hidden="true">✊</span> Closed fist: matte or glossy
-              </li>
+              <li>Three fingers: matte or glossy</li>
             </ul>
           </section>
         )}

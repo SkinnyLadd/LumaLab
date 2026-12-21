@@ -19,7 +19,7 @@ const COMMAND_FOR_POSE: Partial<Record<CommandPose, GestureCommand>> = {
   point: 'cycleObject',
   thumbsUp: 'cycleLightType',
   victory: 'cycleShading',
-  fist: 'toggleFinish',
+  threeFingers: 'toggleFinish',
 };
 
 interface Hold {

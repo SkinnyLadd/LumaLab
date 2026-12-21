@@ -88,7 +88,7 @@ test('drives the production studio with deterministic frames and honors manual i
     );
   };
   const commandFrame = async (
-    kind: 'open' | 'point' | 'thumbsUp' | 'victory' | 'fist',
+    kind: 'open' | 'point' | 'thumbsUp' | 'victory' | 'threeFingers',
     elapsed = 125,
   ) => {
     await page.clock.runFor(elapsed);
@@ -108,7 +108,9 @@ test('drives the production studio with deterministic frames and honors manual i
             ? new Set([0])
             : pose === 'victory'
               ? new Set([0, 1])
-              : new Set();
+              : pose === 'threeFingers'
+                ? new Set([0, 1, 2])
+                : new Set();
       fingers.forEach(([mcp, pip, dip, tip], fingerIndex) => {
         const x = 0.38 + fingerIndex * 0.08;
         landmarks[mcp] = { x, y: 0.64 };
@@ -132,7 +134,7 @@ test('drives the production studio with deterministic frames and honors manual i
       } else {
         landmarks[3] = { x: 0.42, y: 0.62 };
         landmarks[4] = {
-          x: pose === 'open' ? 0.2 : pose === 'fist' ? 0.6 : 0.46,
+          x: pose === 'open' ? 0.2 : 0.46,
           y: 0.66,
         };
       }
@@ -149,7 +151,7 @@ test('drives the production studio with deterministic frames and honors manual i
     await commandFrame('open', 150);
     await commandFrame('open', 150);
   };
-  const holdCommand = async (kind: 'point' | 'thumbsUp' | 'victory' | 'fist') => {
+  const holdCommand = async (kind: 'point' | 'thumbsUp' | 'victory' | 'threeFingers') => {
     await commandFrame(kind, 40);
     for (let index = 0; index < 4; index++) await commandFrame(kind);
   };
@@ -170,7 +172,7 @@ test('drives the production studio with deterministic frames and honors manual i
   await holdCommand('victory');
   await expect(handStatus(page)).toHaveText('pbr shading applied to cube');
   await armCommand(true);
-  await holdCommand('fist');
+  await holdCommand('threeFingers');
   await expect(handStatus(page)).toHaveText('matte finish applied to cube');
   await page.getByRole('tab', { name: 'Surface' }).click();
   await expect(page.getByRole('radio', { name: 'PBR', exact: true })).toBeChecked();

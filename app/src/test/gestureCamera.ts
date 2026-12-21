@@ -27,7 +27,9 @@ export function commandHand(t: number, kind: CommandPose): GestureFrame {
         ? new Set([0])
         : kind === 'victory'
           ? new Set([0, 1])
-          : new Set<number>();
+          : kind === 'threeFingers'
+            ? new Set([0, 1, 2])
+            : new Set<number>();
   fingers.forEach(([mcp, pip, dip, tip], fingerIndex) => {
     const x = 0.38 + fingerIndex * 0.08;
     landmarks[mcp] = { x, y: 0.64 };
@@ -50,7 +52,7 @@ export function commandHand(t: number, kind: CommandPose): GestureFrame {
     landmarks[4] = { x: 0.4, y: 0.28 };
   } else {
     landmarks[3] = { x: 0.42, y: 0.62 };
-    landmarks[4] = { x: kind === 'open' ? 0.2 : kind === 'fist' ? 0.6 : 0.46, y: 0.66 };
+    landmarks[4] = { x: kind === 'open' ? 0.2 : 0.46, y: 0.66 };
   }
   return { t, landmarks, aspectRatio: 1 };
 }

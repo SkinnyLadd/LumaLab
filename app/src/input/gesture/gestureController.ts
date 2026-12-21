@@ -54,12 +54,12 @@ const UI_INTERVAL_MS = 250;
 const OBJECTS = ['sphere', 'cube', 'torusKnot'] as const;
 const LIGHT_TYPES = ['spot', 'point', 'directional'] as const;
 const SHADING_MODELS = ['flat', 'gouraud', 'phong', 'pbr'] as const;
-const COMMAND_POSES = new Set<CommandPose>(['point', 'thumbsUp', 'victory', 'fist']);
+const COMMAND_POSES = new Set<CommandPose>(['point', 'thumbsUp', 'victory', 'threeFingers']);
 const COMMAND_HOLD_MESSAGE: Record<GestureCommand, string> = {
   cycleObject: 'Hold pointing to select the next object',
   cycleLightType: 'Hold thumbs up to change the light type',
   cycleShading: 'Hold the V sign to change the surface shading',
-  toggleFinish: 'Hold a closed fist to change the surface finish',
+  toggleFinish: 'Hold three fingers up to change the surface finish',
 };
 
 function nextValue<T>(values: readonly T[], current: T | null): T {

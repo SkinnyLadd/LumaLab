@@ -1,6 +1,6 @@
 import type { Point } from './pinchMachine';
 
-export type CommandPose = 'open' | 'point' | 'thumbsUp' | 'victory' | 'fist';
+export type CommandPose = 'open' | 'point' | 'thumbsUp' | 'victory' | 'threeFingers';
 
 type Finger = readonly [mcp: number, pip: number, dip: number, tip: number];
 
@@ -87,14 +87,7 @@ export function classifyCommandPose(
     thumbTip.y < thumbIp.y &&
     thumbIp.y < thumbMcp.y &&
     (wrist.y - thumbTip.y) / palmSize > 1.1;
-  const thumbIndexSeparation = distance(thumbTip, points[8]!) / palmSize;
-  const thumbAcrossPalm =
-    Math.min(distance(thumbTip, points[16]!), distance(thumbTip, points[20]!)) / palmSize <= 0.35;
-
   if (allFolded && thumbRaised) return 'thumbsUp';
-  // A folded index touching the thumb is a pinch, not the fist command. Requiring
-  // separation keeps command recognition from stealing the existing light drag.
-  if (allFolded && thumbIndexSeparation >= 0.45 && thumbAcrossPalm) return 'fist';
 
   if (index.extended && middle.folded && ring.folded && little.folded) return 'point';
 
@@ -107,6 +100,10 @@ export function classifyCommandPose(
     victorySeparation >= 0.35
   ) {
     return 'victory';
+  }
+
+  if (index.extended && middle.extended && ring.extended && little.folded) {
+    return 'threeFingers';
   }
 
   return null;

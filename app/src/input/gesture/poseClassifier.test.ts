@@ -22,6 +22,11 @@ function pose(kind: CommandPose | 'ambiguous'): Point[] {
     extended.add('index');
     extended.add('middle');
   }
+  if (kind === 'threeFingers') {
+    extended.add('index');
+    extended.add('middle');
+    extended.add('ring');
+  }
 
   (Object.entries(FINGERS) as [FingerName, readonly [number, number, number, number]][]).forEach(
     ([name, [mcp, pip, dip, tip]], fingerIndex) => {
@@ -52,14 +57,14 @@ function pose(kind: CommandPose | 'ambiguous'): Point[] {
     points[4] = { x: 0.4, y: 0.28 };
   } else {
     points[3] = { x: 0.42, y: 0.62 };
-    points[4] = { x: kind === 'fist' ? 0.6 : 0.46, y: 0.66 };
+    points[4] = { x: 0.46, y: 0.66 };
   }
   if (kind === 'ambiguous') points[8] = { x: 0.4, y: 0.5 };
   return points;
 }
 
 describe('classifyCommandPose', () => {
-  it.each<CommandPose>(['open', 'point', 'thumbsUp', 'victory', 'fist'])(
+  it.each<CommandPose>(['open', 'point', 'thumbsUp', 'victory', 'threeFingers'])(
     'recognizes %s independent of scale, translation and aspect ratio',
     (kind) => {
       const original = pose(kind);
@@ -78,15 +83,10 @@ describe('classifyCommandPose', () => {
     expect(classifyCommandPose(invalid, 1)).toBeNull();
   });
 
-  it('does not mistake a folded pinch for the fist command', () => {
-    const pinch = pose('fist');
+  it('does not mistake a folded pinch for a command pose', () => {
+    const pinch = pose('thumbsUp');
+    pinch[3] = { x: 0.42, y: 0.62 };
     pinch[4] = { ...pinch[8]! };
     expect(classifyCommandPose(pinch, 1)).toBeNull();
-  });
-
-  it('requires a fist thumb to cross the palm', () => {
-    const looseFold = pose('fist');
-    looseFold[4] = { x: 0.32, y: 0.66 };
-    expect(classifyCommandPose(looseFold, 1)).toBeNull();
   });
 });

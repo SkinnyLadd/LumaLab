@@ -28,7 +28,7 @@ describe('GestureCommandRecognizer', () => {
     ['point', 'cycleObject'],
     ['thumbsUp', 'cycleLightType'],
     ['victory', 'cycleShading'],
-    ['fist', 'toggleFinish'],
+    ['threeFingers', 'toggleFinish'],
   ] as const)('maps a stable %s pose to %s', (pose, command) => {
     const recognizer = new GestureCommandRecognizer();
     expect(arm(recognizer).armed).toBe(true);
@@ -57,7 +57,7 @@ describe('GestureCommandRecognizer', () => {
   it('enforces cooldown even when an open palm appears immediately', () => {
     const recognizer = new GestureCommandRecognizer();
     arm(recognizer);
-    feed(recognizer, 'fist', 400, 5);
+    feed(recognizer, 'threeFingers', 400, 5);
     expect(feed(recognizer, 'open', 950, 5, 100).armed).toBe(false);
     expect(feed(recognizer, 'open', 1900, 4, 100).armed).toBe(true);
   });
