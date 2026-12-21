@@ -67,6 +67,7 @@ test('drives the production studio with deterministic frames and honors manual i
   await cameraSwitch(page).press('Space');
   await expect(handStatus(page)).toHaveText('Looking for a hand');
   await page.getByRole('button', { name: 'Use defaults' }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Gesture commands' })).toBeVisible();
 
   const frame = async (ratio: number, x = 0.5) => {
     await page.clock.runFor(80);
@@ -86,12 +87,96 @@ test('drives the production studio with deterministic frames and honors manual i
       { ratio, x },
     );
   };
+  const commandFrame = async (
+    kind: 'open' | 'point' | 'thumbsUp' | 'victory' | 'fist',
+    elapsed = 125,
+  ) => {
+    await page.clock.runFor(elapsed);
+    await page.locator('video').evaluate((video, pose) => {
+      const landmarks = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.65 }));
+      landmarks[0] = { x: 0.5, y: 0.85 };
+      const fingers = [
+        [5, 6, 7, 8],
+        [9, 10, 11, 12],
+        [13, 14, 15, 16],
+        [17, 18, 19, 20],
+      ] as const;
+      const extended =
+        pose === 'open'
+          ? new Set([0, 1, 2, 3])
+          : pose === 'point'
+            ? new Set([0])
+            : pose === 'victory'
+              ? new Set([0, 1])
+              : new Set();
+      fingers.forEach(([mcp, pip, dip, tip], fingerIndex) => {
+        const x = 0.38 + fingerIndex * 0.08;
+        landmarks[mcp] = { x, y: 0.64 };
+        if (extended.has(fingerIndex)) {
+          const spread =
+            pose === 'victory' && fingerIndex < 2 ? (fingerIndex === 0 ? -0.035 : 0.035) : 0;
+          landmarks[pip] = { x: x + spread * 0.25, y: 0.48 };
+          landmarks[dip] = { x: x + spread * 0.6, y: 0.35 };
+          landmarks[tip] = { x: x + spread, y: 0.2 };
+        } else {
+          landmarks[pip] = { x, y: 0.54 };
+          landmarks[dip] = { x: x + 0.04, y: 0.6 };
+          landmarks[tip] = { x: x + 0.06, y: 0.66 };
+        }
+      });
+      landmarks[1] = { x: 0.43, y: 0.7 };
+      landmarks[2] = { x: 0.4, y: 0.65 };
+      if (pose === 'thumbsUp') {
+        landmarks[3] = { x: 0.4, y: 0.48 };
+        landmarks[4] = { x: 0.4, y: 0.28 };
+      } else {
+        landmarks[3] = { x: 0.42, y: 0.62 };
+        landmarks[4] = {
+          x: pose === 'open' ? 0.2 : pose === 'fist' ? 0.6 : 0.46,
+          y: 0.66,
+        };
+      }
+      video.dispatchEvent(
+        new CustomEvent('test-gesture-frame', {
+          detail: { t: performance.now(), landmarks, aspectRatio: 1 },
+        }),
+      );
+    }, kind);
+  };
+  const armCommand = async (waitForCooldown = false) => {
+    if (waitForCooldown) await page.clock.runFor(1000);
+    await commandFrame('open', 40);
+    await commandFrame('open', 150);
+    await commandFrame('open', 150);
+  };
+  const holdCommand = async (kind: 'point' | 'thumbsUp' | 'victory' | 'fist') => {
+    await commandFrame(kind, 40);
+    for (let index = 0; index < 4; index++) await commandFrame(kind);
+  };
   const open = async () => {
     for (let i = 0; i < 3; i++) await frame(0.85);
   };
   const grip = async () => {
     for (let i = 0; i < 3; i++) await frame(0.18);
   };
+
+  await armCommand();
+  await holdCommand('point');
+  await expect(page.getByRole('radio', { name: 'Cube', exact: true })).toBeChecked();
+  await armCommand(true);
+  await holdCommand('thumbsUp');
+  await expect(page.getByRole('radio', { name: 'Point', exact: true })).toBeChecked();
+  await armCommand(true);
+  await holdCommand('victory');
+  await expect(handStatus(page)).toHaveText('pbr shading applied to cube');
+  await armCommand(true);
+  await holdCommand('fist');
+  await expect(handStatus(page)).toHaveText('matte finish applied to cube');
+  await page.getByRole('tab', { name: 'Surface' }).click();
+  await expect(page.getByRole('radio', { name: 'PBR', exact: true })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Matte', exact: true })).toBeChecked();
+  await page.getByRole('tab', { name: 'Light' }).click();
+
   await open();
   await grip();
   await expect(handStatus(page)).toHaveText('Moving light');
