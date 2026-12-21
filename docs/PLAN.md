@@ -102,10 +102,10 @@ The [T5b-1 retest](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-
 
 Ahsan approved this final post-freeze scope on 2026-12-22. Pinch remains dedicated to light positioning. The new commands only cycle values already available through conventional controls.
 
-- **Goal** — Classify an open palm, pointing pose, thumbs up, V sign and closed fist from the existing hand landmarks. Map them to rearm/cancel, next object, next light type, next shading model and finish toggle respectively.
+- **Goal** — Classify an open palm, pointing pose, thumbs up, V sign and three-finger pose from the existing hand landmarks. Map them to rearm/cancel, next object, next light type, next shading model and finish toggle respectively. Guide calibration through one verified function at a time.
 - **Reliability** — A command needs at least five fresh frames spanning 500 ms. An open palm needs at least three fresh frames spanning 300 ms to arm. Tracking gaps over 150 ms reset recognition. After a command, require a one-second cooldown and another open palm. A command pose suppresses pinch immediately.
 - **Allowed** — `src/input/gesture/**`, `src/test/gestureCamera.ts`, `src/ui/GesturePanel*`, `src/styles/studio.css`, `e2e/gesture.spec.ts`, STATUS, ARCHITECTURE, PLAN and the gesture decision in PROJECT_CONTEXT. No new dependency or model.
-- **Acceptance** — Unit-test classification, aspect/scale independence, ambiguous poses, pinch/fist separation, dwell, interruption, rearming, cooldown and tracking loss. Controller tests cover all four state changes and pinch suppression. The panel explains the vocabulary. Playwright drives all commands through the production controller and verifies the rendered controls. Record real-camera recognition separately.
+- **Acceptance** — Unit-test classification, aspect/scale independence, ambiguous poses, pinch separation, dwell, interruption, rearming, cooldown, tracking loss and step-by-step calibration. Controller tests cover all four state changes and pinch suppression. The panel explains the vocabulary. Playwright calibrates every function, drives all commands through the production controller and verifies the rendered controls. Record real-camera recognition separately.
 
 ### T7 — Tutor (+ T6 follow-up)
 

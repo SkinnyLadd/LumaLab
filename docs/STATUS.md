@@ -27,12 +27,12 @@ Only observed facts. Update in every PR.
 
 ## T5c — Deliberate studio gesture vocabulary
 
-Pinch-and-move still positions the light. After showing an open palm, hold pointing to select the next existing object, thumbs up to select the next light type, a V sign to select the next shading model, or a closed fist to toggle matte/glossy on the selected object. Commands use the existing MediaPipe landmarks and domain commands; no model or dependency was added. The panel explains every mapping and reports pending and completed commands.
+Pinch-and-move still positions the light. After showing an open palm, hold pointing to select the next existing object, thumbs up to select the next light type, a V sign to select the next shading model, or three raised fingers to toggle matte/glossy on the selected object. Commands use the existing MediaPipe landmarks and domain commands; no model or dependency was added. Calibration verifies open palm, pinch and each command in six separate steps, while only open/pinch samples personalize thresholds. The panel explains every mapping and reports pending and completed commands.
 
 ### Automated verification
 
-- Direct full-tree TypeScript, ESLint and Prettier checks exited 0. `node node_modules/vitest/vitest.mjs run` passed 329 tests in 33 files. The production Vite build completed with 84 transformed modules.
-- `node node_modules/@playwright/test/cli.js test --workers=2` passed all 18 Chromium journeys against the production build. The deterministic camera seam exercised object, light-type, shading and finish gestures through the production controller, then rechecked pinch motion, keyboard takeover, reference pause, Tutor flow and shutdown. The real local MediaPipe runtime test also passed.
+- Direct full-tree TypeScript, ESLint and Prettier checks exited 0. `node node_modules/vitest/vitest.mjs run` passed 327 tests in 33 files. The production Vite build completed with 84 transformed modules.
+- `node node_modules/@playwright/test/cli.js test --workers=2` passed all 18 Chromium journeys against the production build. The deterministic camera seam completed all six calibration steps, exercised object, light-type, shading and finish gestures through the production controller, then rechecked pinch motion, keyboard takeover, reference pause, Tutor flow and shutdown. The real local MediaPipe runtime test also passed.
 - `moon run app:check` could not start the task graph on this Windows environment: proto installed the pinned Node 26.14.0 but its pnpm 12.26.0 tool directory lacked `bin/pnpm.cjs`. The same lint, format, typecheck, test and build gates were run directly with the locked app dependencies under the system Node 26.1.0. pnpm reported the engine mismatch during the Playwright production build.
 
 ### Open verification
