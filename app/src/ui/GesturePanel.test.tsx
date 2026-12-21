@@ -86,7 +86,7 @@ it('keeps camera actions available while requesting, during failure and while re
   expect(video.muted).toBe(true);
   expect(status).toHaveTextContent('Looking for a hand');
   expect(screen.getByText('Calibrate or use defaults to start moving the light.')).toBeVisible();
-  expect(screen.queryByText(/Pinch, move/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Gesture commands' })).not.toBeInTheDocument();
   act(() => camera().status({ state: 'unavailable', reason: 'Camera access was denied.' }));
   expect(status).toHaveTextContent('Camera access was denied.');
   expect(screen.queryByRole('button', { name: 'Stop camera' })).not.toBeInTheDocument();
@@ -154,7 +154,12 @@ it('offers retry and defaults for rejected capture and interrupts recalibration 
   fireEvent.click(defaults);
   const recalibrate = screen.getByRole('button', { name: 'Recalibrate' });
   expect(recalibrate).toHaveFocus();
-  expect(screen.getByText(/Pinch, move/)).toBeVisible();
+  expect(screen.getByText(/Pinch and move/)).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Gesture commands' })).toBeVisible();
+  expect(screen.getByText('Point: next object')).toBeVisible();
+  expect(screen.getByText('Thumbs up: next light type')).toBeVisible();
+  expect(screen.getByText('V sign: next shading type')).toBeVisible();
+  expect(screen.getByText('Closed fist: matte or glossy')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Skip practice' }));
   expect(screen.queryByRole('button', { name: 'Skip practice' })).not.toBeInTheDocument();
   fireEvent.click(recalibrate);
