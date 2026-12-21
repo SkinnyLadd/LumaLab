@@ -3,7 +3,7 @@ import type { CalibrationSample, CalibrationSamples } from './calibration';
 import { classifyCommandPose } from './poseClassifier';
 
 export const CALIBRATION_HOLD_MS = 800;
-export const MIN_CALIBRATION_FRAMES = 6;
+export const MIN_CALIBRATION_FRAMES = 8;
 export const CALIBRATION_STEPS = [
   'open',
   'pinched',
