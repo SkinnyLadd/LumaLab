@@ -55,13 +55,15 @@ G1: one-hand pinch-and-move light control. Off by default. Pinch (thumb–index 
 
 **Scope decision (2026-12-20).** After the [pinch reliability fix](https://github.com/SkinnyLadd/LumaLab/pull/17), Ahsan approved optional studio integration as a specific exception to the gate and feature freeze. Real-hand reliability still needs measurement. The prototype remains available for controlled trials. Calibration lasts for the current camera session only, even though the proposal anticipated adaptation across visits.
 
+**Gesture vocabulary decision (2026-12-22).** Ahsan approved [T5c](https://github.com/SkinnyLadd/LumaLab/issues/20) as a final post-freeze scope exception. Pinch-and-move remains the light-positioning gesture. An open palm arms or cancels commands; a pointing pose cycles sphere, cube and torus knot; thumbs up cycles spot, point and directional lights; a V sign cycles flat, Gouraud, Phong and PBR shading on the selected object; and a closed fist toggles its matte/glossy finish. Conventional controls remain available. The command vocabulary requires deliberate holds and a fresh open palm between commands; it does not add two-hand control or gesture-only navigation.
+
 ### Cut order if late
 
 I3 → light types beyond spot → G1 (if unstable) → fewer I2 rules. Never cut: conventional controls, recovery/reset, evaluation, demo readiness.
 
 ### Out of scope
 
-Accounts, backend, database, cloud inference, LLM/chatbot, model import, general scene editor, full undo history, physics, two-hand or multi-gesture vocabularies, gesture-only navigation, voice, gaze, custom model training, AR/VR hardware, mobile. No post-processing or UI frameworks just for looks.
+Accounts, backend, database, cloud inference, LLM/chatbot, model import, general scene editor, full undo history, physics, two-hand gestures, gesture-only navigation, voice, gaze, custom model training, AR/VR hardware, mobile. No post-processing or UI frameworks just for looks.
 
 ## 4. Challenges
 

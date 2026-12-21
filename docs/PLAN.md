@@ -18,6 +18,7 @@ Delegation: Claude dispatches implementation tickets to Codex through the Codex 
 | T5b-1 | Gesture hardening + retest                                          | 5   | T5a                         |
 | T5b-1.1 | Pinch reliability fix for the development prototype | 5 | T5b-1 |
 | T5b-2 | Optional studio hand control | 5 | T5b-1.1, T11, scope override |
+| T5c | Deliberate studio gesture vocabulary | 5 | T5b-2, scope override |
 | T7  | Tutor: learner model, hints, adaptive tolerance, misconceptions       | 4   | T6                          |
 | T8a | Frustration-aware help, a11y, perf, offline                          | 4   | T7                          |
 | T8b | Redesign (direction E) + onboarding                                   | 4   | T8a                         |
@@ -96,6 +97,15 @@ The [T5b-1 retest](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-
     - a light marker that changes while engaged, and a Guide entry.
   - **Approved scope** — `src/input/gesture/**`, gesture commands and reducer rules in `src/domain/**`, `src/ui/**`, `src/app/**`, marker state in `src/graphics/**`, `src/styles/**`, `studio/index.html` for local-only connections, tests and Playwright configuration. Update STATUS, ARCHITECTURE, PLAN, PROJECT_CONTEXT, ATTRIBUTION and the README.
   - **Acceptance** — Exercise input priority, calibration, gesture motion and recovery in reducer, controller, panel and renderer tests. Verify lazy loading, offline use, startup, shutdown, permission refusal and the existing journeys in Chromium. Record real-camera observations separately, including studio performance with the camera off, idle and moving the light.
+
+### T5c — Deliberate studio gesture vocabulary (issue #20)
+
+Ahsan approved this final post-freeze scope on 2026-12-22. Pinch remains dedicated to light positioning. The new commands only cycle values already available through conventional controls.
+
+- **Goal** — Classify an open palm, pointing pose, thumbs up, V sign and closed fist from the existing hand landmarks. Map them to rearm/cancel, next object, next light type, next shading model and finish toggle respectively.
+- **Reliability** — A command needs at least five fresh frames spanning 500 ms. An open palm needs at least three fresh frames spanning 300 ms to arm. Tracking gaps over 150 ms reset recognition. After a command, require a one-second cooldown and another open palm. A command pose suppresses pinch immediately.
+- **Allowed** — `src/input/gesture/**`, `src/test/gestureCamera.ts`, `src/ui/GesturePanel*`, `src/styles/studio.css`, `e2e/gesture.spec.ts`, STATUS, ARCHITECTURE, PLAN and the gesture decision in PROJECT_CONTEXT. No new dependency or model.
+- **Acceptance** — Unit-test classification, aspect/scale independence, ambiguous poses, pinch/fist separation, dwell, interruption, rearming, cooldown and tracking loss. Controller tests cover all four state changes and pinch suppression. The panel explains the vocabulary. Playwright drives all commands through the production controller and verifies the rendered controls. Record real-camera recognition separately.
 
 ### T7 — Tutor (+ T6 follow-up)
 
