@@ -3,8 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { INITIAL_STUDIO_STATE } from '../domain/defaults';
 import { reduce } from '../domain/reducer';
 import { GestureController } from '../input/gesture/gestureController';
+import type { CommandPose } from '../input/gesture/poseClassifier';
 import { createStore } from '../store/createStore';
-import { fakeCamera, hand, mockVideoCallbacks } from '../test/gestureCamera';
+import { commandHand, fakeCamera, hand, mockVideoCallbacks } from '../test/gestureCamera';
 import { GesturePanel } from './GesturePanel';
 
 beforeEach(() => {
@@ -40,6 +41,11 @@ function renderPanel() {
       vi.advanceTimersByTime(ms);
       camera().frame(hand(performance.now(), ratio, x));
     });
+  const pose = (kind: CommandPose, ms = 100) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+      camera().frame(commandHand(performance.now(), kind));
+    });
   const start = () => {
     if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
     return act(async () => {
@@ -57,6 +63,7 @@ function renderPanel() {
     status,
     camera,
     frame,
+    pose,
     start,
     calibrate,
     unmount,
@@ -109,18 +116,29 @@ it('keeps camera actions available while requesting, during failure and while re
   expect(status).toHaveTextContent('Camera off');
 });
 
-it('stages both poses, ignores movement during capture, and uses the calibrated threshold', async () => {
-  const { toggle, store, status, frame, start, calibrate } = renderPanel();
+it('calibrates each function in order, ignores movement during capture, and uses the threshold', async () => {
+  const { toggle, store, status, frame, pose, start, calibrate } = renderPanel();
   await start();
   const startLight = store.getState().light;
   calibrate();
   expect(status).toHaveTextContent('Hold your hand open');
-  const countdown = screen.getByText('1.5 s');
+  expect(screen.getByText('Calibration step 1 of 6')).toBeVisible();
+  pose('open');
+  const countdown = screen.getByText('0.8 s');
   expect(countdown).toHaveAttribute('aria-hidden', 'true');
-  for (let i = 0; i < 15; i++) frame(0.85, 100);
+  for (let i = 0; i < 8; i++) pose('open');
   expect(status).toHaveTextContent('Pinch your thumb and index finger');
-  for (let i = 0; i < 14; i++) frame(0.32, 100);
-  act(() => vi.advanceTimersByTime(100));
+  expect(screen.getByText('Calibration step 2 of 6')).toBeVisible();
+  for (let i = 0; i < 9; i++) frame(0.32, 100);
+  expect(status).toHaveTextContent('Point with your index finger');
+  for (let i = 0; i < 9; i++) pose('point');
+  expect(status).toHaveTextContent('Hold a thumbs-up pose');
+  for (let i = 0; i < 9; i++) pose('thumbsUp');
+  expect(status).toHaveTextContent('Hold a V sign');
+  for (let i = 0; i < 9; i++) pose('victory');
+  expect(status).toHaveTextContent('Hold up three fingers');
+  expect(screen.getByText('Calibration step 6 of 6')).toBeVisible();
+  for (let i = 0; i < 9; i++) pose('threeFingers');
   expect(status).toHaveTextContent('Looking for a hand');
   expect(store.getState().light).toBe(startLight);
   const skip = screen.getByRole('button', { name: 'Skip practice' });
@@ -142,12 +160,14 @@ it('stages both poses, ignores movement during capture, and uses the calibrated 
   expect(screen.queryByRole('button', { name: 'Skip practice' })).not.toBeInTheDocument();
 });
 
-it('offers retry and defaults for rejected capture and interrupts recalibration on Guide or shutdown', async () => {
+it('keeps an incomplete step active and interrupts recalibration on cancel, Guide or shutdown', async () => {
   const { controller, status, start, calibrate, unmount, pending, camera } = renderPanel();
   await start();
   calibrate();
   act(() => vi.advanceTimersByTime(3000));
-  expect(status).toHaveTextContent('Too few steady samples for both poses.');
+  expect(status).toHaveTextContent('Hold your hand open');
+  expect(screen.getByText('Calibration step 1 of 6')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel calibration' }));
   expect(screen.getByText('Calibrate or use defaults to start moving the light.')).toBeVisible();
   const defaults = screen.getByRole('button', { name: 'Use defaults' });
   defaults.focus();

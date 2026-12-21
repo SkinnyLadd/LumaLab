@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { calibrate, DEFAULT_THRESHOLDS } from './calibration';
-import { CalibrationCapture } from './calibrationCapture';
 import { MIN_PALM_SIZE, PinchMachine, pinchRatio } from './pinchMachine';
 import { TrialRecorder } from './spike/trialRecorder';
 
@@ -182,9 +181,10 @@ describe('pinch-to-marker trials', () => {
   it.each(['historical', 'default', 'calibrated'] as const)(
     'keeps the marker fixed during asymmetric and symmetric releases with %s thresholds',
     (source) => {
-      const capture = new CalibrationCapture(0);
-      for (let t = 0; t < 3000; t += 40) capture.record(hand(t, t < 1500 ? 0.85 : 0.18), t);
-      const result = calibrate(capture.samples);
+      const result = calibrate({
+        open: Array.from({ length: 20 }, (_, index) => ({ t: index * 40, ratio: 0.85 })),
+        pinched: Array.from({ length: 20 }, (_, index) => ({ t: index * 40, ratio: 0.18 })),
+      });
       expect(result.reason).toBeNull();
       const thresholds = {
         historical: { engage: 0.478, release: 0.774 },

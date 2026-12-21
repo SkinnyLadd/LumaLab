@@ -89,6 +89,11 @@ export function GesturePanel({ controller }: { controller: GestureController }) 
             aria-label="Mirrored camera preview"
           />
           <div>
+            {capturing && view.calibrationStep && view.calibrationTotal && (
+              <p>
+                Calibration step {view.calibrationStep} of {view.calibrationTotal}
+              </p>
+            )}
             {view.countdown && <p aria-hidden="true">{view.countdown} s</p>}
             {running && !view.paused && view.setup === 'choose' && (
               <p>Calibrate or use defaults to start moving the light.</p>

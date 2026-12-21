@@ -3,7 +3,7 @@ import { angleDiff } from '../../domain/geometry';
 import type { GestureStatus, LightState } from '../../domain/state';
 import type { StudioStore } from '../../store/createStore';
 import { calibrate, DEFAULT_THRESHOLDS, type PinchThresholds } from './calibration';
-import { CalibrationCapture } from './calibrationCapture';
+import { CalibrationCapture, type CalibrationPose } from './calibrationCapture';
 import type { CameraAdapter, CameraCallbacks, CameraStatus } from './cameraAdapter';
 import { GestureCommandRecognizer, type GestureCommand } from './gestureCommands';
 import { mapGesture } from './mapping';
@@ -27,6 +27,8 @@ export interface GestureView {
   paused: boolean;
   calibrationIssue: string | undefined;
   countdown: string | undefined;
+  calibrationStep: number | undefined;
+  calibrationTotal: number | undefined;
   practice: boolean;
   quality: number | undefined;
   fallback: boolean;
@@ -39,6 +41,8 @@ const OFF: GestureView = {
   paused: false,
   calibrationIssue: undefined,
   countdown: undefined,
+  calibrationStep: undefined,
+  calibrationTotal: undefined,
   practice: false,
   quality: undefined,
   fallback: false,
@@ -60,6 +64,14 @@ const COMMAND_HOLD_MESSAGE: Record<GestureCommand, string> = {
   cycleLightType: 'Hold thumbs up to change the light type',
   cycleShading: 'Hold the V sign to change the surface shading',
   toggleFinish: 'Hold three fingers up to change the surface finish',
+};
+const CALIBRATION_MESSAGE: Record<CalibrationPose, string> = {
+  open: 'Hold your hand open',
+  pinched: 'Pinch your thumb and index finger',
+  point: 'Point with your index finger',
+  thumbsUp: 'Hold a thumbs-up pose',
+  victory: 'Hold a V sign',
+  threeFingers: 'Hold up three fingers',
 };
 
 function nextValue<T>(values: readonly T[], current: T | null): T {
@@ -221,7 +233,13 @@ export class GestureController {
     const session = this.session;
     if (!session?.capture) return;
     this.stopCalibration(session);
-    this.update({ setup: 'choose', countdown: undefined, message: LOOKING });
+    this.update({
+      setup: 'choose',
+      countdown: undefined,
+      calibrationStep: undefined,
+      calibrationTotal: undefined,
+      message: LOOKING,
+    });
   };
 
   useDefaults = (): void => {
@@ -272,6 +290,7 @@ export class GestureController {
     const now = performance.now();
     if (session.capture) {
       session.capture.record(frame, now);
+      this.updateCalibration(session);
       return;
     }
     if (
@@ -428,6 +447,8 @@ export class GestureController {
       paused,
       setup: session.thresholds ? 'ready' : 'choose',
       countdown: undefined,
+      calibrationStep: undefined,
+      calibrationTotal: undefined,
       message: paused ? PAUSED : LOOKING,
     });
     this.resetMachine(session);
@@ -450,9 +471,12 @@ export class GestureController {
     const progress = capture.progress(performance.now());
     if (progress) {
       this.update({
-        message:
-          progress.pose === 'open' ? 'Hold your hand open' : 'Pinch your thumb and index finger',
-        countdown: (Math.ceil(progress.remainingMs / 100) / 10).toFixed(1),
+        message: CALIBRATION_MESSAGE[progress.pose],
+        countdown: progress.holding
+          ? (Math.ceil(progress.remainingMs / 100) / 10).toFixed(1)
+          : undefined,
+        calibrationStep: progress.step,
+        calibrationTotal: progress.total,
       });
       return;
     }
@@ -462,6 +486,8 @@ export class GestureController {
       this.update({
         setup: 'choose',
         countdown: undefined,
+        calibrationStep: undefined,
+        calibrationTotal: undefined,
         calibrationIssue: reason,
         message: `Calibration incomplete. ${reason}`,
       });
@@ -482,6 +508,8 @@ export class GestureController {
     this.update({
       setup: 'ready',
       countdown: undefined,
+      calibrationStep: undefined,
+      calibrationTotal: undefined,
       calibrationIssue: undefined,
       message: LOOKING,
       practice: !session.practiceDone,
