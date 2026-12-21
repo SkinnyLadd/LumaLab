@@ -27,6 +27,8 @@ Only observed facts. Update in every PR.
 
 ## T5c — Deliberate studio gesture vocabulary
 
+The consolidated implementation, commit, verification and manual-test record is in [T5C_GESTURE_HANDOFF.md](T5C_GESTURE_HANDOFF.md).
+
 Pinch-and-move still positions the light. After showing an open palm, hold pointing to select the next existing object, thumbs up to select the next light type, a V sign to select the next shading model, or three raised fingers to toggle matte/glossy on the selected object. Commands use the existing MediaPipe landmarks and domain commands; no model or dependency was added. Calibration verifies open palm, pinch and each command in six separate steps, while only open/pinch samples personalize thresholds. The panel explains every mapping and reports pending and completed commands.
 
 ### Automated verification
