@@ -66,8 +66,6 @@ test('drives the production studio with deterministic frames and honors manual i
   await page.clock.runFor(100);
   await cameraSwitch(page).press('Space');
   await expect(handStatus(page)).toHaveText('Looking for a hand');
-  await page.getByRole('button', { name: 'Use defaults' }).press('Enter');
-  await expect(page.getByRole('heading', { name: 'Gesture commands' })).toBeVisible();
 
   const frame = async (ratio: number, x = 0.5) => {
     await page.clock.runFor(80);
@@ -161,6 +159,21 @@ test('drives the production studio with deterministic frames and honors manual i
   const grip = async () => {
     for (let i = 0; i < 3; i++) await frame(0.18);
   };
+
+  await page.getByRole('button', { name: 'Calibrate' }).press('Enter');
+  await expect(page.getByText('Calibration step 1 of 6')).toBeVisible();
+  for (let index = 0; index < 8; index++) await commandFrame('open');
+  await expect(page.getByText('Calibration step 2 of 6')).toBeVisible();
+  for (let index = 0; index < 11; index++) await frame(0.32);
+  await expect(page.getByText('Calibration step 3 of 6')).toBeVisible();
+  for (let index = 0; index < 8; index++) await commandFrame('point');
+  await expect(page.getByText('Calibration step 4 of 6')).toBeVisible();
+  for (let index = 0; index < 8; index++) await commandFrame('thumbsUp');
+  await expect(page.getByText('Calibration step 5 of 6')).toBeVisible();
+  for (let index = 0; index < 8; index++) await commandFrame('victory');
+  await expect(page.getByText('Calibration step 6 of 6')).toBeVisible();
+  for (let index = 0; index < 8; index++) await commandFrame('threeFingers');
+  await expect(page.getByRole('heading', { name: 'Gesture commands' })).toBeVisible();
 
   await armCommand();
   await holdCommand('point');
