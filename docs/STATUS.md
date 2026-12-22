@@ -27,7 +27,7 @@ Only observed facts. Update in every PR.
 
 ## Gesture workspace follow-up ([PR #22](https://github.com/SkinnyLadd/LumaLab/pull/22))
 
-The viewport names the pose (for example, **Gesture : Fist**). The hand panel centers a larger preview and provides an information button for all nine mappings, including pinch. Escape closes the dialog and returns focus.
+During setup the viewport names the pose. Once ready, it shows the mapped action immediately, such as **Gesture : Light control** for pinch and **Gesture : Shape change** for pointing. The panel reports when the command fires. The hand panel centers a larger preview and provides an information button for all nine mappings, including pinch. Escape closes the dialog and returns focus.
 
 Show an open palm for 300 ms, then hold a fist for 500 ms. Move horizontally or vertically to orbit. Release to stop. The first position anchors the drag. Small movements accumulate until they exceed the jitter threshold, and large steps are capped. Tracking loss clears the anchor. After rearming, hold index and pinky (rock sign) to zoom in, or thumb and pinky (shaka) to zoom out. Zoom steps are reciprocal and bounded by the scene camera limits. Allow one second between commands before rearming. The six calibration steps cover the original gestures.
 

@@ -213,24 +213,28 @@ test('drives the production studio with deterministic frames and honors manual i
   ).toBeFocused();
 
   await armCommand();
+  await expect(page.getByText('Gesture : Release / rearm')).toBeVisible();
   await holdCommand('point');
-  await expect(page.getByText('Gesture : Point')).toBeVisible();
+  await expect(page.getByText('Gesture : Shape change')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Cube', exact: true })).toBeChecked();
   await armCommand(true);
   await holdCommand('thumbsUp');
+  await expect(page.getByText('Gesture : Light type change')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Point', exact: true })).toBeChecked();
   await armCommand(true);
   await holdCommand('victory');
+  await expect(page.getByText('Gesture : Shading change')).toBeVisible();
   await expect(handStatus(page)).toHaveText('pbr shading applied to cube');
   await armCommand(true);
   await holdCommand('threeFingers');
+  await expect(page.getByText('Gesture : Finish change')).toBeVisible();
   await expect(handStatus(page)).toHaveText('matte finish applied to cube');
   await armCommand(true);
   const plot = lamp(page).locator('svg g');
   const initial = 'rotate(0 100 100)';
   await holdCommand('fist');
   await expect(handStatus(page)).toHaveText('Move fist to rotate');
-  await expect(page.getByText('Gesture : Fist')).toBeVisible();
+  await expect(page.getByText('Gesture : Scene rotation')).toBeVisible();
   await commandFrame('fist', 50, 0.001);
   await expect(plot).toHaveAttribute('transform', initial);
   await commandFrame('fist', 50, 0.03);
@@ -246,9 +250,11 @@ test('drives the production studio with deterministic frames and honors manual i
   await page.getByRole('button', { name: 'Reset view' }).click();
   await armCommand(true);
   await holdCommand('rock');
+  await expect(page.getByText('Gesture : Zoom in')).toBeVisible();
   await expect(handStatus(page)).toHaveText('Scene zoomed in');
   await armCommand(true);
   await holdCommand('shaka');
+  await expect(page.getByText('Gesture : Zoom out')).toBeVisible();
   await expect(handStatus(page)).toHaveText('Scene zoomed out');
   await page.getByRole('tab', { name: 'Surface' }).click();
   await expect(page.getByRole('radio', { name: 'PBR', exact: true })).toBeChecked();
@@ -257,7 +263,7 @@ test('drives the production studio with deterministic frames and honors manual i
 
   await open();
   await grip();
-  await expect(page.getByText('Gesture : Pinch')).toBeVisible();
+  await expect(page.getByText('Gesture : Light control')).toBeVisible();
   await expect(handStatus(page)).toHaveText('Moving light');
   await expect(lamp(page)).toHaveAttribute('aria-valuenow', '45');
   await frame(0.18, 0.35);

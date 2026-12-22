@@ -88,7 +88,17 @@ const CALIBRATION_MESSAGE: Record<CalibrationPose, string> = {
   victory: 'Hold a V sign',
   threeFingers: 'Hold up three fingers',
 };
-const ACTIVE_GESTURE_LABEL: Record<CommandPose, string> = {
+const GESTURE_ACTION: Record<CommandPose, string> = {
+  open: 'Release / rearm',
+  point: 'Shape change',
+  thumbsUp: 'Light type change',
+  victory: 'Shading change',
+  threeFingers: 'Finish change',
+  rock: 'Zoom in',
+  fist: 'Scene rotation',
+  shaka: 'Zoom out',
+};
+const POSE_LABEL: Record<CommandPose, string> = {
   open: 'Open palm',
   point: 'Point',
   thumbsUp: 'Thumbs up',
@@ -333,11 +343,15 @@ export class GestureController {
       'landmarks' in frame ? classifyCommandPose(frame.landmarks, frame.aspectRatio) : null;
     const hand = 'landmarks' in frame ? measureHand(frame.landmarks, frame.aspectRatio) : null;
     const observedRatio = hand?.ratio ?? null;
+    const ready = this.view.setup === 'ready';
+    const labels = ready ? GESTURE_ACTION : POSE_LABEL;
     const activeGesture = observedPose
-      ? ACTIVE_GESTURE_LABEL[observedPose]
+      ? labels[observedPose]
       : observedRatio !== null &&
           observedRatio <= (session.thresholds?.engage ?? DEFAULT_THRESHOLDS.engage)
-        ? 'Pinch'
+        ? ready
+          ? 'Light control'
+          : 'Pinch'
         : 'landmarks' in frame && observedRatio !== null
           ? 'Unrecognized'
           : undefined;
