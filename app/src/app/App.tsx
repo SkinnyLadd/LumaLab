@@ -5,7 +5,7 @@ import type { Command } from '../domain/commands';
 import { reduce } from '../domain/reducer';
 import { StudioRenderer } from '../graphics/StudioRenderer';
 import type { RendererError } from '../graphics/StudioRenderer';
-import { GestureController } from '../input/gesture/gestureController';
+import { GestureController, type SceneCommand } from '../input/gesture/gestureController';
 import { bindKeyboardShortcuts } from '../input/keyboardShortcuts';
 import { createStore } from '../store/createStore';
 import { StudioStoreContext } from '../store/useStudio';
@@ -25,11 +25,24 @@ import '../styles/studio.css';
 
 const getProfileStorage = () => window.localStorage;
 
+class SceneGestureBridge {
+  renderer: StudioRenderer | null = null;
+
+  run(command: SceneCommand) {
+    if (command.type === 'rotate') this.renderer?.rotateView(command.horizontal, command.vertical);
+    else this.renderer?.zoomView(command.direction);
+  }
+}
+
 export function App() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [sceneBridge] = useState(() => new SceneGestureBridge());
   const [store] = useState(() =>
     createStore(INITIAL_STUDIO_STATE, reduce, () => performance.now()),
   );
-  const [gesture] = useState(() => new GestureController(store));
+  const [gesture] = useState(
+    () => new GestureController(store, undefined, (command) => sceneBridge.run(command)),
+  );
   const [yaw, setYaw] = useState(0);
   const [tab, setTab] = useState<'Light' | 'Surface'>('Light');
   const [controlsStore] = useState(() => ({
@@ -45,8 +58,8 @@ export function App() {
     },
   }));
   const preview = useSyncExternalStore(store.subscribe, () => store.getState().referencePreview);
-  const camera = useSyncExternalStore(gesture.subscribe, gesture.getView).camera;
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const gestureView = useSyncExternalStore(gesture.subscribe, gesture.getView);
+  const camera = gestureView.camera;
   const mode = useSyncExternalStore(store.subscribe, () => store.getState().mode);
   const [fps, setFps] = useState<number | null>(null);
   const [rendererState, setRendererState] = useState<'preparing' | 'ready' | RendererError>(
@@ -82,11 +95,13 @@ export function App() {
         onError: setRendererState,
         ...(import.meta.env.DEV ? { onFrameRate: setFps } : {}),
       });
+      sceneBridge.renderer = renderer;
       const syncRenderer = () => renderer.update(displayedState(store.getState()));
       const unsubscribe = store.subscribe(syncRenderer);
       syncRenderer();
       dispose = () => {
         unsubscribe();
+        sceneBridge.renderer = null;
         renderer.dispose();
       };
       // WebGL2 failure can be reported synchronously by the constructor.
@@ -96,7 +111,7 @@ export function App() {
       window.clearTimeout(timer);
       dispose?.();
     };
-  }, [store, controlsStore]);
+  }, [store, controlsStore, sceneBridge]);
 
   useEffect(() => bindKeyboardShortcuts(controlsStore), [controlsStore]);
 
@@ -144,6 +159,11 @@ export function App() {
               {preview && (
                 <span role="status" className="preview-badge">
                   Viewing reference
+                </span>
+              )}
+              {camera === 'running' && gestureView.activeGesture && (
+                <span className="gesture-live-indicator" aria-live="polite" aria-atomic="true">
+                  Gesture : {gestureView.activeGesture}
                 </span>
               )}
               <canvas

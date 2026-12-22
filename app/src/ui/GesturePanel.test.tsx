@@ -93,7 +93,7 @@ it('keeps camera actions available while requesting, during failure and while re
   expect(video.muted).toBe(true);
   expect(status).toHaveTextContent('Looking for a hand');
   expect(screen.getByText('Calibrate or use defaults to start moving the light.')).toBeVisible();
-  expect(screen.queryByRole('heading', { name: 'Gesture commands' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Gesture controls' })).not.toBeInTheDocument();
   act(() => camera().status({ state: 'unavailable', reason: 'Camera access was denied.' }));
   expect(status).toHaveTextContent('Camera access was denied.');
   expect(screen.queryByRole('button', { name: 'Stop camera' })).not.toBeInTheDocument();
@@ -122,13 +122,13 @@ it('calibrates each function in order, ignores movement during capture, and uses
   const startLight = store.getState().light;
   calibrate();
   expect(status).toHaveTextContent('Hold your hand open');
-  expect(screen.getByText('Calibration step 1 of 6')).toBeVisible();
+  expect(screen.getByText('Calibration step 1 of 9')).toBeVisible();
   pose('open');
   const countdown = screen.getByText('0.8 s');
   expect(countdown).toHaveAttribute('aria-hidden', 'true');
   for (let i = 0; i < 8; i++) pose('open');
   expect(status).toHaveTextContent('Pinch your thumb and index finger');
-  expect(screen.getByText('Calibration step 2 of 6')).toBeVisible();
+  expect(screen.getByText('Calibration step 2 of 9')).toBeVisible();
   for (let i = 0; i < 9; i++) frame(0.32, 100);
   expect(status).toHaveTextContent('Point with your index finger');
   for (let i = 0; i < 9; i++) pose('point');
@@ -137,8 +137,16 @@ it('calibrates each function in order, ignores movement during capture, and uses
   expect(status).toHaveTextContent('Hold a V sign');
   for (let i = 0; i < 9; i++) pose('victory');
   expect(status).toHaveTextContent('Hold up three fingers');
-  expect(screen.getByText('Calibration step 6 of 6')).toBeVisible();
+  expect(screen.getByText('Calibration step 6 of 9')).toBeVisible();
   for (let i = 0; i < 9; i++) pose('threeFingers');
+  expect(status).toHaveTextContent('closed fist for scene rotation');
+  for (let i = 0; i < 9; i++) pose('fist');
+  expect(status).toHaveTextContent('index finger and pinky to zoom in');
+  for (let i = 0; i < 9; i++) pose('shaka');
+  expect(screen.getByText('Calibration step 8 of 9')).toBeVisible();
+  for (let i = 0; i < 9; i++) pose('rock');
+  expect(status).toHaveTextContent('thumb and pinky to zoom out');
+  for (let i = 0; i < 9; i++) pose('shaka');
   expect(status).toHaveTextContent('Looking for a hand');
   expect(store.getState().light).toBe(startLight);
   const skip = screen.getByRole('button', { name: 'Skip practice' });
@@ -166,7 +174,7 @@ it('keeps an incomplete step active and interrupts recalibration on cancel, Guid
   calibrate();
   act(() => vi.advanceTimersByTime(3000));
   expect(status).toHaveTextContent('Hold your hand open');
-  expect(screen.getByText('Calibration step 1 of 6')).toBeVisible();
+  expect(screen.getByText('Calibration step 1 of 9')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel calibration' }));
   expect(screen.getByText('Calibrate or use defaults to start moving the light.')).toBeVisible();
   const defaults = screen.getByRole('button', { name: 'Use defaults' });
@@ -174,12 +182,10 @@ it('keeps an incomplete step active and interrupts recalibration on cancel, Guid
   fireEvent.click(defaults);
   const recalibrate = screen.getByRole('button', { name: 'Recalibrate' });
   expect(recalibrate).toHaveFocus();
-  expect(screen.getByText(/Pinch and move/)).toBeVisible();
-  expect(screen.getByRole('heading', { name: 'Gesture commands' })).toBeVisible();
-  expect(screen.getByText('Point: next object')).toBeVisible();
-  expect(screen.getByText('Thumbs up: next light type')).toBeVisible();
-  expect(screen.getByText('V sign: next shading type')).toBeVisible();
-  expect(screen.getByText('Three fingers: matte or glossy')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Gesture information' })).toHaveAttribute(
+    'aria-controls',
+    'gesture-guide',
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Skip practice' }));
   expect(screen.queryByRole('button', { name: 'Skip practice' })).not.toBeInTheDocument();
   fireEvent.click(recalibrate);

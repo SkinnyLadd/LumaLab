@@ -5,6 +5,7 @@ import { LOW_TRACKING_QUALITY } from '../input/gesture/trackingQuality';
 export function GesturePanel({ controller }: { controller: GestureController }) {
   const view = useSyncExternalStore(controller.subscribe, controller.getView);
   const [expanded, setExpanded] = useState(false);
+  const guide = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const calibrateButton = useRef<HTMLButtonElement>(null);
@@ -41,6 +42,21 @@ export function GesturePanel({ controller }: { controller: GestureController }) 
         >
           Hand control <span aria-hidden="true">{expanded ? '−' : '+'}</span>
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            guide.current?.showModal();
+            controller.setInformationOpen(true);
+          }}
+          aria-haspopup="dialog"
+          aria-controls="gesture-guide"
+          aria-label="Gesture information"
+          title="Gesture information"
+        >
+          <span aria-hidden="true" className="gesture-info">
+            i
+          </span>
+        </button>
         {enabled && (
           <button
             type="button"
@@ -54,6 +70,66 @@ export function GesturePanel({ controller }: { controller: GestureController }) 
           </button>
         )}
       </div>
+      <dialog
+        ref={guide}
+        onClose={() => controller.setInformationOpen(false)}
+        id="gesture-guide"
+        className="gesture-vocabulary"
+        aria-labelledby="gesture-vocabulary-title"
+      >
+        <header>
+          <h3 id="gesture-vocabulary-title">Gesture controls</h3>
+          <button
+            type="button"
+            onClick={() => guide.current?.close()}
+            aria-label="Close gesture information"
+          >
+            ×
+          </button>
+        </header>
+        <p>
+          Show an open palm, then hold a pose for half a second. Open your hand to release and
+          rearm.
+        </p>
+        <ul className="gesture-command-list">
+          <li>
+            <strong>Open palm</strong>
+            <span>Arm / cancel</span>
+          </li>
+          <li>
+            <strong>Pinch + move</strong>
+            <span>Position light</span>
+          </li>
+          <li>
+            <strong>Point</strong>
+            <span>Next object</span>
+          </li>
+          <li>
+            <strong>Thumbs up</strong>
+            <span>Next light</span>
+          </li>
+          <li>
+            <strong>V sign</strong>
+            <span>Next shading</span>
+          </li>
+          <li>
+            <strong>Three fingers</strong>
+            <span>Matte / glossy</span>
+          </li>
+          <li>
+            <strong>Fist + move</strong>
+            <span>Rotate scene</span>
+          </li>
+          <li>
+            <strong>Rock sign</strong>
+            <span>Zoom in · index + pinky</span>
+          </li>
+          <li>
+            <strong>Shaka</strong>
+            <span>Zoom out · thumb + pinky</span>
+          </li>
+        </ul>
+      </dialog>
       <p
         role="status"
         className={view.camera === 'off' ? 'sr-only' : undefined}
@@ -88,7 +164,7 @@ export function GesturePanel({ controller }: { controller: GestureController }) 
             hidden={!running}
             aria-label="Mirrored camera preview"
           />
-          <div>
+          <div className="gesture-preview-copy">
             {capturing && view.calibrationStep && view.calibrationTotal && (
               <p>
                 Calibration step {view.calibrationStep} of {view.calibrationTotal}
@@ -98,29 +174,9 @@ export function GesturePanel({ controller }: { controller: GestureController }) 
             {running && !view.paused && view.setup === 'choose' && (
               <p>Calibrate or use defaults to start moving the light.</p>
             )}
-            {running && !view.paused && view.setup === 'ready' && (
-              <p>Pinch and move for the light, or hold a command gesture for half a second.</p>
-            )}
           </div>
         </div>
-        {running && !view.paused && view.setup === 'ready' && (
-          <section className="gesture-vocabulary" aria-labelledby="gesture-vocabulary-title">
-            <h3 id="gesture-vocabulary-title">Gesture commands</h3>
-            <p>Show an open palm first to arm or cancel a command.</p>
-            <ul>
-              <li>
-                <span aria-hidden="true">☝</span> Point: next object
-              </li>
-              <li>
-                <span aria-hidden="true">👍</span> Thumbs up: next light type
-              </li>
-              <li>
-                <span aria-hidden="true">✌</span> V sign: next shading type
-              </li>
-              <li>Three fingers: matte or glossy</li>
-            </ul>
-          </section>
-        )}
+
         {view.camera === 'unavailable' && (
           <div className="gesture-actions">
             <button type="button" ref={restoreFocus} onClick={() => void controller.enable()}>

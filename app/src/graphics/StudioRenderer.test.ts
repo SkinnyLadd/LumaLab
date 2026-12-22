@@ -561,6 +561,23 @@ describe('StudioRenderer', () => {
     expect(camera.quaternion.angleTo(initialOrientation)).toBeCloseTo(0);
   });
 
+  it('orbits on both axes and reverses a zoom step', () => {
+    const studio = start();
+    const [, camera] = draw();
+    const initial = camera.position.clone();
+    studio.rotateView(0.25, 0.1);
+    expect(camera.position.y).not.toBeCloseTo(initial.y);
+    expect(camera.position.x).not.toBeCloseTo(initial.x);
+    expect(camera.position.distanceTo(initial)).toBeGreaterThan(1);
+    const beforeZoom = camera.position.distanceTo(new Vector3(0, 0.5, 0));
+    studio.zoomView('in');
+    expect(camera.position.distanceTo(new Vector3(0, 0.5, 0))).toBeLessThan(beforeZoom);
+    studio.zoomView('out');
+    expect(camera.position.distanceTo(new Vector3(0, 0.5, 0))).toBeCloseTo(beforeZoom);
+    studio.rotateView(-0.25, -0.1);
+    expect(camera.position.distanceTo(initial)).toBeCloseTo(0);
+  });
+
   it('draws sweep angles each frame and publishes them at about 10 Hz', () => {
     const sweep = { playing: true, startedAt: 1000, startAzimuthDeg: 357 };
     const state = { ...INITIAL_STUDIO_STATE, sweep };

@@ -29,6 +29,9 @@ describe('GestureCommandRecognizer', () => {
     ['thumbsUp', 'cycleLightType'],
     ['victory', 'cycleShading'],
     ['threeFingers', 'toggleFinish'],
+    ['rock', 'zoomIn'],
+    ['shaka', 'zoomOut'],
+    ['fist', 'rotateView'],
   ] as const)('maps a stable %s pose to %s', (pose, command) => {
     const recognizer = new GestureCommandRecognizer();
     expect(arm(recognizer).armed).toBe(true);

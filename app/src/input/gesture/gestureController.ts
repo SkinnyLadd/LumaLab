@@ -10,6 +10,8 @@ import { mapGesture } from './mapping';
 import {
   MAX_FRAME_AGE_MS,
   PinchMachine,
+  measureHand,
+  type Point,
   type GestureFrame,
   type PinchOutput,
 } from './pinchMachine';
@@ -29,6 +31,7 @@ export interface GestureView {
   countdown: string | undefined;
   calibrationStep: number | undefined;
   calibrationTotal: number | undefined;
+  activeGesture: string | undefined;
   practice: boolean;
   quality: number | undefined;
   fallback: boolean;
@@ -43,6 +46,7 @@ const OFF: GestureView = {
   countdown: undefined,
   calibrationStep: undefined,
   calibrationTotal: undefined,
+  activeGesture: undefined,
   practice: false,
   quality: undefined,
   fallback: false,
@@ -58,12 +62,23 @@ const UI_INTERVAL_MS = 250;
 const OBJECTS = ['sphere', 'cube', 'torusKnot'] as const;
 const LIGHT_TYPES = ['spot', 'point', 'directional'] as const;
 const SHADING_MODELS = ['flat', 'gouraud', 'phong', 'pbr'] as const;
-const COMMAND_POSES = new Set<CommandPose>(['point', 'thumbsUp', 'victory', 'threeFingers']);
+const COMMAND_POSES = new Set<CommandPose>([
+  'point',
+  'thumbsUp',
+  'victory',
+  'threeFingers',
+  'rock',
+  'shaka',
+  'fist',
+]);
 const COMMAND_HOLD_MESSAGE: Record<GestureCommand, string> = {
   cycleObject: 'Hold pointing to select the next object',
   cycleLightType: 'Hold thumbs up to change the light type',
   cycleShading: 'Hold the V sign to change the surface shading',
   toggleFinish: 'Hold three fingers up to change the surface finish',
+  rotateView: 'Hold a fist to start rotating',
+  zoomIn: 'Hold the rock sign to zoom in',
+  zoomOut: 'Hold the shaka sign to zoom out',
 };
 const CALIBRATION_MESSAGE: Record<CalibrationPose, string> = {
   open: 'Hold your hand open',
@@ -72,6 +87,29 @@ const CALIBRATION_MESSAGE: Record<CalibrationPose, string> = {
   thumbsUp: 'Hold a thumbs-up pose',
   victory: 'Hold a V sign',
   threeFingers: 'Hold up three fingers',
+  fist: 'Hold a closed fist for scene rotation',
+  rock: 'Raise only your index finger and pinky to zoom in',
+  shaka: 'Extend only your thumb and pinky to zoom out',
+};
+const GESTURE_ACTION: Record<CommandPose, string> = {
+  open: 'Release / rearm',
+  point: 'Shape change',
+  thumbsUp: 'Light type change',
+  victory: 'Shading change',
+  threeFingers: 'Finish change',
+  rock: 'Zoom in',
+  fist: 'Scene rotation',
+  shaka: 'Zoom out',
+};
+const POSE_LABEL: Record<CommandPose, string> = {
+  open: 'Open palm',
+  point: 'Point',
+  thumbsUp: 'Thumbs up',
+  victory: 'V sign',
+  threeFingers: 'Three fingers',
+  rock: 'Rock sign',
+  fist: 'Fist',
+  shaka: 'Shaka',
 };
 
 function nextValue<T>(values: readonly T[], current: T | null): T {
@@ -85,7 +123,12 @@ interface Grab {
   peak: number;
 }
 
+export type SceneCommand =
+  | { type: 'rotate'; horizontal: number; vertical: number }
+  | { type: 'zoom'; direction: 'in' | 'out' };
+
 interface Session {
+  orbitAnchor?: Point | undefined;
   video: HTMLVideoElement;
   listeners: AbortController;
   unsubscribe: () => void;
@@ -116,6 +159,7 @@ export class GestureController {
   private video: HTMLVideoElement | undefined;
   private session: Session | undefined;
   private guideOpen = false;
+  private informationOpen = false;
   private tutorOpen = false;
   private view = OFF;
   private readonly listeners = new Set<() => void>();
@@ -123,6 +167,7 @@ export class GestureController {
   constructor(
     private readonly store: StudioStore,
     private readonly loadCamera: CameraLoader = () => import('./cameraAdapter'),
+    private readonly sceneCommand: (command: SceneCommand) => void = () => undefined,
   ) {}
 
   getView = () => this.view;
@@ -205,11 +250,28 @@ export class GestureController {
     ) {
       this.cancelGrip();
     }
+    if (
+      this.session &&
+      (command.type === 'resetView' ||
+        command.type === 'setMode' ||
+        command.type === 'resetChallenge')
+    ) {
+      this.session.orbitAnchor = undefined;
+      this.session.completedPose = undefined;
+      this.session.commands.loseTracking();
+    }
     this.store.dispatch(command);
   };
 
   setTutorOpen = (open: boolean): void => {
     this.tutorOpen = open;
+    this.syncPause();
+  };
+
+  setInformationOpen = (open: boolean): void => {
+    this.informationOpen = open;
+    // Let students look up a pose without restarting the nine-step calibration.
+    // Frame intake stops while the dialog is open, so the current hold expires.
     this.syncPause();
   };
 
@@ -286,8 +348,25 @@ export class GestureController {
   }
 
   private onFrame(session: Session, frame: GestureFrame): void {
-    if (session !== this.session || this.view.paused) return;
+    if (session !== this.session || this.view.paused || this.informationOpen) return;
     const now = performance.now();
+    const observedPose =
+      'landmarks' in frame ? classifyCommandPose(frame.landmarks, frame.aspectRatio) : null;
+    const hand = 'landmarks' in frame ? measureHand(frame.landmarks, frame.aspectRatio) : null;
+    const observedRatio = hand?.ratio ?? null;
+    const ready = this.view.setup === 'ready';
+    const labels = ready ? GESTURE_ACTION : POSE_LABEL;
+    const activeGesture = observedPose
+      ? labels[observedPose]
+      : observedRatio !== null &&
+          observedRatio <= (session.thresholds?.engage ?? DEFAULT_THRESHOLDS.engage)
+        ? ready
+          ? 'Light control'
+          : 'Pinch'
+        : 'landmarks' in frame && observedRatio !== null
+          ? 'Unrecognized'
+          : undefined;
+    this.update({ activeGesture });
     if (session.capture) {
       session.capture.record(frame, now);
       this.updateCalibration(session);
@@ -305,16 +384,34 @@ export class GestureController {
     // A new callback can run before an overdue expiry timer gets CPU time.
     if (frame.t - session.lastFrame > MAX_FRAME_AGE_MS) {
       session.commands.loseTracking();
+      session.orbitAnchor = undefined;
+      session.completedPose = undefined;
       this.applyPinch(session, session.machine.expire(frame.t), frame.t);
     }
     session.lastFrame = frame.t;
-    const pose =
-      'landmarks' in frame ? classifyCommandPose(frame.landmarks, frame.aspectRatio) : null;
+    const pose = observedPose;
+    if (pose !== 'fist' || !hand) session.orbitAnchor = undefined;
     if (!('landmarks' in frame)) session.commands.loseTracking();
     const commandOutput = session.commands.update(pose, frame.t);
     if (pose && COMMAND_POSES.has(pose)) {
       this.suppressPinch(session);
-      if (commandOutput.command) {
+      if (pose === 'fist' && hand && session.orbitAnchor) {
+        // Track the palm, ignoring fingertip motion. Keep the anchor for tiny
+        // steps so slow drags accumulate while stationary jitter is filtered.
+        const dx = session.orbitAnchor.x - hand.center.x;
+        const dy = hand.center.y - session.orbitAnchor.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance > 0.004) {
+          session.orbitAnchor = hand.center;
+          // Mirror x like the preview and cap jumps from noisy landmarks.
+          const gain = Math.PI * 2 * Math.min(1, 0.035 / distance);
+          this.sceneCommand({ type: 'rotate', horizontal: dx * gain, vertical: dy * gain });
+        }
+      } else if (commandOutput.command === 'rotateView' && hand) {
+        session.orbitAnchor = hand.center;
+        session.completedPose = pose;
+        this.update({ message: 'Move fist to rotate' });
+      } else if (commandOutput.command && commandOutput.command !== 'rotateView') {
         session.completedPose = pose;
         this.runGestureCommand(commandOutput.command);
       } else if (session.completedPose !== pose) {
@@ -335,7 +432,9 @@ export class GestureController {
         if (session === this.session) {
           const time = performance.now();
           session.commands.loseTracking();
+          session.orbitAnchor = undefined;
           session.completedPose = undefined;
+          this.update({ activeGesture: undefined });
           this.applyPinch(session, session.machine.expire(time), time);
         }
       },
@@ -407,7 +506,13 @@ export class GestureController {
     this.publish('ready');
   }
 
-  private runGestureCommand(command: GestureCommand): void {
+  private runGestureCommand(command: Exclude<GestureCommand, 'rotateView'>): void {
+    if (command === 'zoomIn' || command === 'zoomOut') {
+      const direction = command === 'zoomIn' ? 'in' : 'out';
+      this.sceneCommand({ type: 'zoom', direction });
+      this.update({ message: 'Scene zoomed ' + direction });
+      return;
+    }
     const state = this.store.getState();
     if (command === 'cycleObject') {
       const id = nextValue(OBJECTS, state.selectedObjectId);
@@ -440,7 +545,11 @@ export class GestureController {
   private syncPause = (): void => {
     const session = this.session;
     if (!session || this.view.camera !== 'running') return;
-    const paused = this.guideOpen || this.tutorOpen || this.store.getState().referencePreview;
+    const paused =
+      this.guideOpen ||
+      (this.informationOpen && !session.capture) ||
+      this.tutorOpen ||
+      this.store.getState().referencePreview;
     if (paused === this.view.paused) return;
     this.stopCalibration(session);
     this.update({
@@ -449,6 +558,7 @@ export class GestureController {
       countdown: undefined,
       calibrationStep: undefined,
       calibrationTotal: undefined,
+      activeGesture: undefined,
       message: paused ? PAUSED : LOOKING,
     });
     this.resetMachine(session);
@@ -457,6 +567,7 @@ export class GestureController {
   private resetMachine(session: Session): void {
     session.machine = new PinchMachine(session.thresholds);
     session.commands.reset();
+    session.orbitAnchor = undefined;
     session.completedPose = undefined;
     session.grab = undefined;
     session.lastFrame = -Infinity;
@@ -507,6 +618,7 @@ export class GestureController {
     this.resetMachine(session);
     this.update({
       setup: 'ready',
+      activeGesture: undefined,
       countdown: undefined,
       calibrationStep: undefined,
       calibrationTotal: undefined,
