@@ -87,6 +87,9 @@ const CALIBRATION_MESSAGE: Record<CalibrationPose, string> = {
   thumbsUp: 'Hold a thumbs-up pose',
   victory: 'Hold a V sign',
   threeFingers: 'Hold up three fingers',
+  fist: 'Hold a closed fist for scene rotation',
+  rock: 'Raise only your index finger and pinky to zoom in',
+  shaka: 'Extend only your thumb and pinky to zoom out',
 };
 const GESTURE_ACTION: Record<CommandPose, string> = {
   open: 'Release / rearm',
@@ -603,6 +606,7 @@ export class GestureController {
     this.resetMachine(session);
     this.update({
       setup: 'ready',
+      activeGesture: undefined,
       countdown: undefined,
       calibrationStep: undefined,
       calibrationTotal: undefined,

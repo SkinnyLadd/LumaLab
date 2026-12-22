@@ -11,6 +11,9 @@ export const CALIBRATION_STEPS = [
   'thumbsUp',
   'victory',
   'threeFingers',
+  'fist',
+  'rock',
+  'shaka',
 ] as const;
 
 export type CalibrationPose = (typeof CALIBRATION_STEPS)[number];

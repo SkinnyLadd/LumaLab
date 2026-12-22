@@ -30,6 +30,8 @@ export function commandHand(t: number, kind: CommandPose): GestureFrame {
           : kind === 'threeFingers'
             ? new Set([0, 1, 2])
             : new Set<number>();
+  if (kind === 'rock') extended.add(0);
+  if (kind === 'rock' || kind === 'shaka') extended.add(3);
   fingers.forEach(([mcp, pip, dip, tip], fingerIndex) => {
     const x = 0.38 + fingerIndex * 0.08;
     landmarks[mcp] = { x, y: 0.64 };
@@ -47,7 +49,13 @@ export function commandHand(t: number, kind: CommandPose): GestureFrame {
   });
   landmarks[1] = { x: 0.43, y: 0.7 };
   landmarks[2] = { x: 0.4, y: 0.65 };
-  if (kind === 'thumbsUp') {
+  if (kind === 'shaka') {
+    landmarks[3] = { x: 0.31, y: 0.62 };
+    landmarks[4] = { x: 0.2, y: 0.58 };
+  } else if (kind === 'fist') {
+    landmarks[3] = { x: 0.42, y: 0.62 };
+    landmarks[4] = { x: 0.5, y: 0.68 };
+  } else if (kind === 'thumbsUp') {
     landmarks[3] = { x: 0.4, y: 0.48 };
     landmarks[4] = { x: 0.4, y: 0.28 };
   } else {
