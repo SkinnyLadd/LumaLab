@@ -125,6 +125,20 @@ export class StudioRenderer {
     this.resize();
   }
 
+  rotateView(): void {
+    const studio = this.studio;
+    if (!studio) return;
+    studio.controls.rotateLeft(Math.PI / 4);
+    studio.controls.update();
+  }
+
+  zoomView(): void {
+    const studio = this.studio;
+    if (!studio) return;
+    studio.controls.dollyOut(1.2);
+    studio.controls.update();
+  }
+
   private yaw = 0;
 
   private onOrbit = () => {

@@ -10,6 +10,7 @@ import { mapGesture } from './mapping';
 import {
   MAX_FRAME_AGE_MS,
   PinchMachine,
+  pinchRatio,
   type GestureFrame,
   type PinchOutput,
 } from './pinchMachine';
@@ -29,6 +30,7 @@ export interface GestureView {
   countdown: string | undefined;
   calibrationStep: number | undefined;
   calibrationTotal: number | undefined;
+  activeGesture: string | undefined;
   practice: boolean;
   quality: number | undefined;
   fallback: boolean;
@@ -43,6 +45,7 @@ const OFF: GestureView = {
   countdown: undefined,
   calibrationStep: undefined,
   calibrationTotal: undefined,
+  activeGesture: undefined,
   practice: false,
   quality: undefined,
   fallback: false,
@@ -58,12 +61,21 @@ const UI_INTERVAL_MS = 250;
 const OBJECTS = ['sphere', 'cube', 'torusKnot'] as const;
 const LIGHT_TYPES = ['spot', 'point', 'directional'] as const;
 const SHADING_MODELS = ['flat', 'gouraud', 'phong', 'pbr'] as const;
-const COMMAND_POSES = new Set<CommandPose>(['point', 'thumbsUp', 'victory', 'threeFingers']);
+const COMMAND_POSES = new Set<CommandPose>([
+  'point',
+  'thumbsUp',
+  'victory',
+  'threeFingers',
+  'rock',
+  'fist',
+]);
 const COMMAND_HOLD_MESSAGE: Record<GestureCommand, string> = {
   cycleObject: 'Hold pointing to select the next object',
   cycleLightType: 'Hold thumbs up to change the light type',
   cycleShading: 'Hold the V sign to change the surface shading',
   toggleFinish: 'Hold three fingers up to change the surface finish',
+  rotateView: 'Hold the rock sign to rotate the scene',
+  zoomView: 'Hold a fist to zoom in',
 };
 const CALIBRATION_MESSAGE: Record<CalibrationPose, string> = {
   open: 'Hold your hand open',
@@ -72,6 +84,15 @@ const CALIBRATION_MESSAGE: Record<CalibrationPose, string> = {
   thumbsUp: 'Hold a thumbs-up pose',
   victory: 'Hold a V sign',
   threeFingers: 'Hold up three fingers',
+};
+const ACTIVE_GESTURE_LABEL: Record<CommandPose, string> = {
+  open: 'Open palm',
+  point: 'Pointing',
+  thumbsUp: 'Thumbs up',
+  victory: 'V sign',
+  threeFingers: 'Three fingers',
+  rock: 'Rock sign',
+  fist: 'Fist',
 };
 
 function nextValue<T>(values: readonly T[], current: T | null): T {
@@ -123,6 +144,7 @@ export class GestureController {
   constructor(
     private readonly store: StudioStore,
     private readonly loadCamera: CameraLoader = () => import('./cameraAdapter'),
+    private readonly sceneCommand: (command: 'rotate' | 'zoom') => void = () => undefined,
   ) {}
 
   getView = () => this.view;
@@ -288,6 +310,19 @@ export class GestureController {
   private onFrame(session: Session, frame: GestureFrame): void {
     if (session !== this.session || this.view.paused) return;
     const now = performance.now();
+    const observedPose =
+      'landmarks' in frame ? classifyCommandPose(frame.landmarks, frame.aspectRatio) : null;
+    const observedRatio =
+      'landmarks' in frame ? pinchRatio(frame.landmarks, frame.aspectRatio) : null;
+    const activeGesture = observedPose
+      ? ACTIVE_GESTURE_LABEL[observedPose]
+      : observedRatio !== null &&
+          observedRatio <= (session.thresholds?.engage ?? DEFAULT_THRESHOLDS.engage)
+        ? 'Pinch'
+        : 'landmarks' in frame && observedRatio !== null
+          ? 'Hand detected'
+          : undefined;
+    this.update({ activeGesture });
     if (session.capture) {
       session.capture.record(frame, now);
       this.updateCalibration(session);
@@ -308,8 +343,7 @@ export class GestureController {
       this.applyPinch(session, session.machine.expire(frame.t), frame.t);
     }
     session.lastFrame = frame.t;
-    const pose =
-      'landmarks' in frame ? classifyCommandPose(frame.landmarks, frame.aspectRatio) : null;
+    const pose = observedPose;
     if (!('landmarks' in frame)) session.commands.loseTracking();
     const commandOutput = session.commands.update(pose, frame.t);
     if (pose && COMMAND_POSES.has(pose)) {
@@ -336,6 +370,7 @@ export class GestureController {
           const time = performance.now();
           session.commands.loseTracking();
           session.completedPose = undefined;
+          this.update({ activeGesture: undefined });
           this.applyPinch(session, session.machine.expire(time), time);
         }
       },
@@ -408,6 +443,12 @@ export class GestureController {
   }
 
   private runGestureCommand(command: GestureCommand): void {
+    if (command === 'rotateView' || command === 'zoomView') {
+      const action = command === 'rotateView' ? 'rotate' : 'zoom';
+      this.sceneCommand(action);
+      this.update({ message: action === 'rotate' ? 'Scene rotated' : 'Scene zoomed in' });
+      return;
+    }
     const state = this.store.getState();
     if (command === 'cycleObject') {
       const id = nextValue(OBJECTS, state.selectedObjectId);
@@ -449,6 +490,7 @@ export class GestureController {
       countdown: undefined,
       calibrationStep: undefined,
       calibrationTotal: undefined,
+      activeGesture: undefined,
       message: paused ? PAUSED : LOOKING,
     });
     this.resetMachine(session);

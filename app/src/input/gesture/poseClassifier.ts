@@ -1,6 +1,7 @@
 import type { Point } from './pinchMachine';
 
-export type CommandPose = 'open' | 'point' | 'thumbsUp' | 'victory' | 'threeFingers';
+export type CommandPose =
+  'open' | 'point' | 'thumbsUp' | 'victory' | 'threeFingers' | 'rock' | 'fist';
 
 type Finger = readonly [mcp: number, pip: number, dip: number, tip: number];
 
@@ -88,6 +89,17 @@ export function classifyCommandPose(
     thumbIp.y < thumbMcp.y &&
     (wrist.y - thumbTip.y) / palmSize > 1.1;
   if (allFolded && thumbRaised) return 'thumbsUp';
+  const compactFist = [8, 12, 16, 20].every(
+    (tip) => distance(wrist, points[tip]!) / palmSize < 1.5,
+  );
+  const knuckleSpan = distance(points[5]!, points[17]!) / palmSize;
+  if (
+    allFolded &&
+    compactFist &&
+    knuckleSpan > 0.35 &&
+    distance(points[4]!, points[8]!) / palmSize > 0.12
+  )
+    return 'fist';
 
   if (index.extended && middle.folded && ring.folded && little.folded) return 'point';
 
@@ -101,6 +113,8 @@ export function classifyCommandPose(
   ) {
     return 'victory';
   }
+
+  if (index.extended && little.extended && middle.folded && ring.folded) return 'rock';
 
   if (index.extended && middle.extended && ring.extended && little.folded) {
     return 'threeFingers';

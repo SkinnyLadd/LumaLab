@@ -18,6 +18,10 @@ function pose(kind: CommandPose | 'ambiguous'): Point[] {
   if (kind === 'open')
     ['index', 'middle', 'ring', 'little'].forEach((name) => extended.add(name as FingerName));
   if (kind === 'point') extended.add('index');
+  if (kind === 'rock') {
+    extended.add('index');
+    extended.add('little');
+  }
   if (kind === 'victory') {
     extended.add('index');
     extended.add('middle');
@@ -58,13 +62,14 @@ function pose(kind: CommandPose | 'ambiguous'): Point[] {
   } else {
     points[3] = { x: 0.42, y: 0.62 };
     points[4] = { x: 0.46, y: 0.66 };
+    if (kind === 'fist') points[4] = { x: 0.5, y: 0.68 };
   }
   if (kind === 'ambiguous') points[8] = { x: 0.4, y: 0.5 };
   return points;
 }
 
 describe('classifyCommandPose', () => {
-  it.each<CommandPose>(['open', 'point', 'thumbsUp', 'victory', 'threeFingers'])(
+  it.each<CommandPose>(['open', 'point', 'thumbsUp', 'victory', 'threeFingers', 'rock', 'fist'])(
     'recognizes %s independent of scale, translation and aspect ratio',
     (kind) => {
       const original = pose(kind);

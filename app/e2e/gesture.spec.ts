@@ -86,7 +86,7 @@ test('drives the production studio with deterministic frames and honors manual i
     );
   };
   const commandFrame = async (
-    kind: 'open' | 'point' | 'thumbsUp' | 'victory' | 'threeFingers',
+    kind: 'open' | 'point' | 'thumbsUp' | 'victory' | 'threeFingers' | 'rock' | 'fist',
     elapsed = 125,
   ) => {
     await page.clock.runFor(elapsed);
@@ -108,7 +108,9 @@ test('drives the production studio with deterministic frames and honors manual i
               ? new Set([0, 1])
               : pose === 'threeFingers'
                 ? new Set([0, 1, 2])
-                : new Set();
+                : pose === 'rock'
+                  ? new Set([0, 3])
+                  : new Set();
       fingers.forEach(([mcp, pip, dip, tip], fingerIndex) => {
         const x = 0.38 + fingerIndex * 0.08;
         landmarks[mcp] = { x, y: 0.64 };
@@ -132,8 +134,8 @@ test('drives the production studio with deterministic frames and honors manual i
       } else {
         landmarks[3] = { x: 0.42, y: 0.62 };
         landmarks[4] = {
-          x: pose === 'open' ? 0.2 : 0.46,
-          y: 0.66,
+          x: pose === 'open' ? 0.2 : pose === 'fist' ? 0.5 : 0.46,
+          y: pose === 'fist' ? 0.68 : 0.66,
         };
       }
       video.dispatchEvent(
@@ -149,7 +151,9 @@ test('drives the production studio with deterministic frames and honors manual i
     await commandFrame('open', 150);
     await commandFrame('open', 150);
   };
-  const holdCommand = async (kind: 'point' | 'thumbsUp' | 'victory' | 'threeFingers') => {
+  const holdCommand = async (
+    kind: 'point' | 'thumbsUp' | 'victory' | 'threeFingers' | 'rock' | 'fist',
+  ) => {
     await commandFrame(kind, 40);
     for (let index = 0; index < 4; index++) await commandFrame(kind);
   };
@@ -162,7 +166,9 @@ test('drives the production studio with deterministic frames and honors manual i
 
   await page.getByRole('button', { name: 'Calibrate' }).press('Enter');
   await expect(page.getByText('Calibration step 1 of 6')).toBeVisible();
-  for (let index = 0; index < 8; index++) await commandFrame('open');
+  await commandFrame('open');
+  await expect(page.getByText('Gesture: Open palm')).toBeVisible();
+  for (let index = 0; index < 7; index++) await commandFrame('open');
   await expect(page.getByText('Calibration step 2 of 6')).toBeVisible();
   for (let index = 0; index < 11; index++) await frame(0.32);
   await expect(page.getByText('Calibration step 3 of 6')).toBeVisible();
@@ -173,10 +179,11 @@ test('drives the production studio with deterministic frames and honors manual i
   for (let index = 0; index < 8; index++) await commandFrame('victory');
   await expect(page.getByText('Calibration step 6 of 6')).toBeVisible();
   for (let index = 0; index < 8; index++) await commandFrame('threeFingers');
-  await expect(page.getByRole('heading', { name: 'Gesture commands' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gesture controls' })).toBeVisible();
 
   await armCommand();
   await holdCommand('point');
+  await expect(page.getByText('Gesture: Pointing')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Cube', exact: true })).toBeChecked();
   await armCommand(true);
   await holdCommand('thumbsUp');
@@ -187,6 +194,13 @@ test('drives the production studio with deterministic frames and honors manual i
   await armCommand(true);
   await holdCommand('threeFingers');
   await expect(handStatus(page)).toHaveText('matte finish applied to cube');
+  await armCommand(true);
+  await holdCommand('rock');
+  await expect(handStatus(page)).toHaveText('Scene rotated');
+  await expect(page.getByText('Gesture: Rock sign')).toBeVisible();
+  await armCommand(true);
+  await holdCommand('fist');
+  await expect(handStatus(page)).toHaveText('Scene zoomed in');
   await page.getByRole('tab', { name: 'Surface' }).click();
   await expect(page.getByRole('radio', { name: 'PBR', exact: true })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Matte', exact: true })).toBeChecked();
@@ -194,6 +208,7 @@ test('drives the production studio with deterministic frames and honors manual i
 
   await open();
   await grip();
+  await expect(page.getByText('Gesture: Pinch')).toBeVisible();
   await expect(handStatus(page)).toHaveText('Moving light');
   await expect(lamp(page)).toHaveAttribute('aria-valuenow', '45');
   await frame(0.18, 0.35);

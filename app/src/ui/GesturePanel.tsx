@@ -88,7 +88,7 @@ export function GesturePanel({ controller }: { controller: GestureController }) 
             hidden={!running}
             aria-label="Mirrored camera preview"
           />
-          <div>
+          <div className="gesture-preview-copy">
             {capturing && view.calibrationStep && view.calibrationTotal && (
               <p>
                 Calibration step {view.calibrationStep} of {view.calibrationTotal}
@@ -99,25 +99,46 @@ export function GesturePanel({ controller }: { controller: GestureController }) 
               <p>Calibrate or use defaults to start moving the light.</p>
             )}
             {running && !view.paused && view.setup === 'ready' && (
-              <p>Pinch and move for the light, or hold a command gesture for half a second.</p>
+              <p>Hold each command pose briefly. Open palm rearms commands.</p>
             )}
           </div>
         </div>
         {running && !view.paused && view.setup === 'ready' && (
           <section className="gesture-vocabulary" aria-labelledby="gesture-vocabulary-title">
-            <h3 id="gesture-vocabulary-title">Gesture commands</h3>
-            <p>Show an open palm first to arm or cancel a command.</p>
-            <ul>
+            <h3 id="gesture-vocabulary-title">Gesture controls</h3>
+            <ul className="gesture-command-list">
               <li>
-                <span aria-hidden="true">☝</span> Point: next object
+                <strong>Open palm</strong>
+                <span>Arm / cancel</span>
               </li>
               <li>
-                <span aria-hidden="true">👍</span> Thumbs up: next light type
+                <strong>Pinch + move</strong>
+                <span>Position light</span>
               </li>
               <li>
-                <span aria-hidden="true">✌</span> V sign: next shading type
+                <strong>Point</strong>
+                <span>Next object</span>
               </li>
-              <li>Three fingers: matte or glossy</li>
+              <li>
+                <strong>Thumbs up</strong>
+                <span>Next light</span>
+              </li>
+              <li>
+                <strong>V sign</strong>
+                <span>Next shading</span>
+              </li>
+              <li>
+                <strong>Three fingers</strong>
+                <span>Matte / glossy</span>
+              </li>
+              <li>
+                <strong>Rock sign</strong>
+                <span>Rotate scene</span>
+              </li>
+              <li>
+                <strong>Fist</strong>
+                <span>Zoom in</span>
+              </li>
             </ul>
           </section>
         )}

@@ -1,6 +1,7 @@
 import type { CommandPose } from './poseClassifier';
 
-export type GestureCommand = 'cycleObject' | 'cycleLightType' | 'cycleShading' | 'toggleFinish';
+export type GestureCommand =
+  'cycleObject' | 'cycleLightType' | 'cycleShading' | 'toggleFinish' | 'rotateView' | 'zoomView';
 
 export interface GestureCommandOutput {
   armed: boolean;
@@ -20,6 +21,8 @@ const COMMAND_FOR_POSE: Partial<Record<CommandPose, GestureCommand>> = {
   thumbsUp: 'cycleLightType',
   victory: 'cycleShading',
   threeFingers: 'toggleFinish',
+  rock: 'rotateView',
+  fist: 'zoomView',
 };
 
 interface Hold {

@@ -561,6 +561,17 @@ describe('StudioRenderer', () => {
     expect(camera.quaternion.angleTo(initialOrientation)).toBeCloseTo(0);
   });
 
+  it('supports discrete scene rotation and zoom commands', () => {
+    const studio = start();
+    const [, camera] = draw();
+    const initial = camera.position.clone();
+    studio.rotateView();
+    expect(camera.position.distanceTo(initial)).toBeGreaterThan(1);
+    const beforeZoom = camera.position.distanceTo(new Vector3(0, 0.5, 0));
+    studio.zoomView();
+    expect(camera.position.distanceTo(new Vector3(0, 0.5, 0))).toBeLessThan(beforeZoom);
+  });
+
   it('draws sweep angles each frame and publishes them at about 10 Hz', () => {
     const sweep = { playing: true, startedAt: 1000, startAzimuthDeg: 357 };
     const state = { ...INITIAL_STUDIO_STATE, sweep };
