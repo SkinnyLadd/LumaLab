@@ -33,7 +33,7 @@ A closed fist was implemented first for the finish toggle. Hamza's camera test f
 
 Hamza requested that calibration verify one function at a time instead of using one combined timed window. He approved a recognition-verification wizard rather than a second personalized pose model.
 
-The studio now presents six steps:
+The studio presents nine steps with the workspace update in PR #22.
 
 1. Open palm
 2. Pinch
@@ -41,16 +41,19 @@ The studio now presents six steps:
 4. Thumbs up
 5. V sign
 6. Three fingers
+7. Closed fist for scene rotation
+8. Rock sign (index finger and pinky) for zoom in
+9. Shaka (thumb and pinky) for zoom out
 
 Each step needs at least eight consecutive recognized frames spanning 800 ms. A wrong pose, missing hand or frame gap restarts only the current step. An incomplete step remains active until it succeeds or the learner cancels calibration.
 
-Open and pinch samples still calculate personalized engage/release thresholds. The four command steps verify the fixed landmark classifier; they do not train or store a user-specific template. Calibration data remains in memory for the current camera session only.
+Open and pinch samples still calculate personalized engage/release thresholds. The other seven steps verify the fixed landmark classifier. Hold each pose still. Scene controls only respond after setup. Calibration data remains in memory for the current camera session only.
 
 ## Implementation layout
 
 - `app/src/input/gesture/poseClassifier.ts` — pure static-pose classifier.
 - `app/src/input/gesture/gestureCommands.ts` — dwell, rearm and cooldown state machine.
-- `app/src/input/gesture/calibrationCapture.ts` — six-step recognition and threshold sample capture.
+- `app/src/input/gesture/calibrationCapture.ts` — nine-step recognition and threshold sample capture.
 - `app/src/input/gesture/gestureController.ts` — camera-frame arbitration, command dispatch and feedback.
 - `app/src/ui/GesturePanel.tsx` — setup steps, status and gesture reference.
 - `app/e2e/gesture.spec.ts` — production-browser calibration and command journey.
@@ -82,7 +85,7 @@ The final local revision after the calibration work passed:
 - Vite production build: passed; 84 modules transformed.
 - Playwright Chromium: 18/18 journeys passed with two workers.
 
-The production gesture journey performs all six calibration steps, executes all four command gestures, verifies the rendered object/light/shading/finish controls, and then rechecks pinch movement, keyboard takeover, reference pause, Tutor flow and camera shutdown.
+The production gesture journey performs all nine calibration steps, exercises all seven command gestures, verifies the rendered object/light/shading/finish controls, and then rechecks pinch movement, keyboard takeover, reference pause, Tutor flow and camera shutdown.
 
 `moon run app:check` could not start its task graph on this Windows environment because proto's pnpm 12.26.0 installation lacked `bin/pnpm.cjs`. Every constituent check was therefore run directly with the locked app dependencies. The initial five-commit PR revision passed GitHub's `check-and-deploy` workflow; the later local commits have not yet been pushed or checked by GitHub CI.
 
@@ -94,7 +97,7 @@ Observed manually:
 
 Not yet verified manually on the final revision:
 
-- Completion of all six calibration steps with a real hand.
+- Completion of all nine calibration steps with a real hand.
 - Three-finger matte/glossy toggling.
 - False command frequency and comfort.
 - Left/right-handed behavior.

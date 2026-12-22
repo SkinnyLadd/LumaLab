@@ -29,7 +29,7 @@ Only observed facts. Update in every PR.
 
 During setup the viewport names the pose. Once ready, it shows the mapped action immediately, such as **Gesture : Light control** for pinch and **Gesture : Shape change** for pointing. The panel reports when the command fires. The hand panel centers a larger preview and provides an information button for all nine mappings, including pinch. Escape closes the dialog and returns focus.
 
-Show an open palm for 300 ms, then hold a fist for 500 ms. Move horizontally or vertically to orbit. Release to stop. The first position anchors the drag. Small movements accumulate until they exceed the jitter threshold, and large steps are capped. Tracking loss clears the anchor. After rearming, hold index and pinky (rock sign) to zoom in, or thumb and pinky (shaka) to zoom out. Zoom steps are reciprocal and bounded by the scene camera limits. Allow one second between commands before rearming. The six calibration steps cover the original gestures.
+Show an open palm for 300 ms, then hold a fist for 500 ms. Move horizontally or vertically to orbit. Release to stop. The first position anchors the drag. Small movements accumulate until they exceed the jitter threshold, and large steps are capped. Tracking loss clears the anchor. After rearming, hold index and pinky (rock sign) to zoom in, or thumb and pinky (shaka) to zoom out. Zoom steps are reciprocal and bounded by the scene camera limits. Allow one second between commands before rearming. Calibration now checks all nine poses. Steps 7–9 verify a closed fist, rock sign and shaka without moving the camera. The centered preview scales from 13 to 19 rem, limited by panel width.
 
 Codex ran TypeScript, ESLint, Prettier, Vitest (334/334) and Playwright with a production build (18/18). Moon could not locate its pinned pnpm executable locally. The browser journey uses synthetic landmarks. Fist tracking and pose separation on a physical webcam remain unverified.
 
@@ -37,7 +37,7 @@ Codex ran TypeScript, ESLint, Prettier, Vitest (334/334) and Playwright with a p
 
 The consolidated implementation, commit, verification and manual-test record is in [T5C_GESTURE_HANDOFF.md](T5C_GESTURE_HANDOFF.md).
 
-Pinch-and-move still positions the light. After showing an open palm, hold pointing to select the next existing object, thumbs up to select the next light type, a V sign to select the next shading model, or three raised fingers to toggle matte/glossy on the selected object. Commands use the existing MediaPipe landmarks and domain commands; no model or dependency was added. Calibration verifies open palm, pinch and each command in six separate steps, while only open/pinch samples personalize thresholds. The panel explains every mapping and reports pending and completed commands.
+Pinch-and-move still positions the light. After showing an open palm, hold pointing to select the next existing object, thumbs up to select the next light type, a V sign to select the next shading model, or three raised fingers to toggle matte/glossy on the selected object. Commands use the existing MediaPipe landmarks and domain commands; no model or dependency was added. The original six steps verify open palm, pinch and four commands, while only open/pinch samples personalize thresholds. The panel explains every mapping and reports pending and completed commands.
 
 ### Automated verification
 
