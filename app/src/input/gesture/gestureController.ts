@@ -3,8 +3,9 @@ import { angleDiff } from '../../domain/geometry';
 import type { GestureStatus, LightState } from '../../domain/state';
 import type { StudioStore } from '../../store/createStore';
 import { calibrate, DEFAULT_THRESHOLDS, type PinchThresholds } from './calibration';
-import { CalibrationCapture } from './calibrationCapture';
+import { CalibrationCapture, type CalibrationPose } from './calibrationCapture';
 import type { CameraAdapter, CameraCallbacks, CameraStatus } from './cameraAdapter';
+import { GestureCommandRecognizer, type GestureCommand } from './gestureCommands';
 import { mapGesture } from './mapping';
 import {
   MAX_FRAME_AGE_MS,
@@ -12,6 +13,7 @@ import {
   type GestureFrame,
   type PinchOutput,
 } from './pinchMachine';
+import { classifyCommandPose, type CommandPose } from './poseClassifier';
 
 type Camera = Pick<CameraAdapter, 'start' | 'sample' | 'dispose' | 'trackingQuality'>;
 type CameraLoader = () => Promise<{
@@ -25,6 +27,8 @@ export interface GestureView {
   paused: boolean;
   calibrationIssue: string | undefined;
   countdown: string | undefined;
+  calibrationStep: number | undefined;
+  calibrationTotal: number | undefined;
   practice: boolean;
   quality: number | undefined;
   fallback: boolean;
@@ -37,6 +41,8 @@ const OFF: GestureView = {
   paused: false,
   calibrationIssue: undefined,
   countdown: undefined,
+  calibrationStep: undefined,
+  calibrationTotal: undefined,
   practice: false,
   quality: undefined,
   fallback: false,
@@ -49,6 +55,29 @@ const BRIEF_GRAB_MS = 300;
 const MIN_MOVE_DEG = 2;
 const FALLBACK_WINDOW_MS = 60_000;
 const UI_INTERVAL_MS = 250;
+const OBJECTS = ['sphere', 'cube', 'torusKnot'] as const;
+const LIGHT_TYPES = ['spot', 'point', 'directional'] as const;
+const SHADING_MODELS = ['flat', 'gouraud', 'phong', 'pbr'] as const;
+const COMMAND_POSES = new Set<CommandPose>(['point', 'thumbsUp', 'victory', 'threeFingers']);
+const COMMAND_HOLD_MESSAGE: Record<GestureCommand, string> = {
+  cycleObject: 'Hold pointing to select the next object',
+  cycleLightType: 'Hold thumbs up to change the light type',
+  cycleShading: 'Hold the V sign to change the surface shading',
+  toggleFinish: 'Hold three fingers up to change the surface finish',
+};
+const CALIBRATION_MESSAGE: Record<CalibrationPose, string> = {
+  open: 'Hold your hand open',
+  pinched: 'Pinch your thumb and index finger',
+  point: 'Point with your index finger',
+  thumbsUp: 'Hold a thumbs-up pose',
+  victory: 'Hold a V sign',
+  threeFingers: 'Hold up three fingers',
+};
+
+function nextValue<T>(values: readonly T[], current: T | null): T {
+  const index = current === null ? -1 : values.indexOf(current);
+  return values[(index + 1) % values.length]!;
+}
 
 interface Grab {
   startedAt: number;
@@ -69,6 +98,8 @@ interface Session {
   capture?: CalibrationCapture | undefined;
   thresholds?: Readonly<PinchThresholds> | undefined;
   machine: PinchMachine;
+  commands: GestureCommandRecognizer;
+  completedPose?: CommandPose | undefined;
   grab?: Grab | undefined;
   losses: number[];
   briefGrabs: number[];
@@ -131,6 +162,7 @@ export class GestureController {
       unsubscribe: this.store.subscribe(this.syncPause),
       lastFrame: -Infinity,
       machine: new PinchMachine(),
+      commands: new GestureCommandRecognizer(),
       losses: [],
       briefGrabs: [],
       fallbackDismissed: false,
@@ -201,7 +233,13 @@ export class GestureController {
     const session = this.session;
     if (!session?.capture) return;
     this.stopCalibration(session);
-    this.update({ setup: 'choose', countdown: undefined, message: LOOKING });
+    this.update({
+      setup: 'choose',
+      countdown: undefined,
+      calibrationStep: undefined,
+      calibrationTotal: undefined,
+      message: LOOKING,
+    });
   };
 
   useDefaults = (): void => {
@@ -252,6 +290,7 @@ export class GestureController {
     const now = performance.now();
     if (session.capture) {
       session.capture.record(frame, now);
+      this.updateCalibration(session);
       return;
     }
     if (
@@ -265,16 +304,38 @@ export class GestureController {
     }
     // A new callback can run before an overdue expiry timer gets CPU time.
     if (frame.t - session.lastFrame > MAX_FRAME_AGE_MS) {
+      session.commands.loseTracking();
       this.applyPinch(session, session.machine.expire(frame.t), frame.t);
     }
     session.lastFrame = frame.t;
-    this.applyPinch(session, session.machine.update(frame, now), frame.t);
+    const pose =
+      'landmarks' in frame ? classifyCommandPose(frame.landmarks, frame.aspectRatio) : null;
+    if (!('landmarks' in frame)) session.commands.loseTracking();
+    const commandOutput = session.commands.update(pose, frame.t);
+    if (pose && COMMAND_POSES.has(pose)) {
+      this.suppressPinch(session);
+      if (commandOutput.command) {
+        session.completedPose = pose;
+        this.runGestureCommand(commandOutput.command);
+      } else if (session.completedPose !== pose) {
+        this.update({
+          message: commandOutput.pending
+            ? COMMAND_HOLD_MESSAGE[commandOutput.pending]
+            : 'Open your hand to arm gesture commands',
+        });
+      }
+    } else {
+      session.completedPose = undefined;
+      this.applyPinch(session, session.machine.update(frame, now), frame.t);
+    }
     window.clearTimeout(session.expiry);
     session.expiry = window.setTimeout(
       () => {
         session.expiry = undefined;
         if (session === this.session) {
           const time = performance.now();
+          session.commands.loseTracking();
+          session.completedPose = undefined;
           this.applyPinch(session, session.machine.expire(time), time);
         }
       },
@@ -340,6 +401,42 @@ export class GestureController {
     }
   }
 
+  private suppressPinch(session: Session): void {
+    session.machine.cancel();
+    session.grab = undefined;
+    this.publish('ready');
+  }
+
+  private runGestureCommand(command: GestureCommand): void {
+    const state = this.store.getState();
+    if (command === 'cycleObject') {
+      const id = nextValue(OBJECTS, state.selectedObjectId);
+      this.store.dispatch({ type: 'selectObject', id });
+      this.update({ message: `${id === 'torusKnot' ? 'Torus knot' : id} selected` });
+      return;
+    }
+    if (command === 'cycleLightType') {
+      const lightType = nextValue(LIGHT_TYPES, state.light.type);
+      this.store.dispatch({ type: 'setLightType', lightType });
+      this.update({ message: `${lightType} light selected` });
+      return;
+    }
+    const id = state.selectedObjectId;
+    if (!id) {
+      this.update({ message: 'Select an object before changing its surface' });
+      return;
+    }
+    if (command === 'cycleShading') {
+      const shading = nextValue(SHADING_MODELS, state.surfaces[id].shading);
+      this.store.dispatch({ type: 'setShading', id, shading });
+      this.update({ message: `${shading} shading applied to ${id}` });
+      return;
+    }
+    const finish = state.surfaces[id].finish === 'matte' ? 'glossy' : 'matte';
+    this.store.dispatch({ type: 'setFinish', id, finish });
+    this.update({ message: `${finish} finish applied to ${id}` });
+  }
+
   private syncPause = (): void => {
     const session = this.session;
     if (!session || this.view.camera !== 'running') return;
@@ -350,6 +447,8 @@ export class GestureController {
       paused,
       setup: session.thresholds ? 'ready' : 'choose',
       countdown: undefined,
+      calibrationStep: undefined,
+      calibrationTotal: undefined,
       message: paused ? PAUSED : LOOKING,
     });
     this.resetMachine(session);
@@ -357,6 +456,8 @@ export class GestureController {
 
   private resetMachine(session: Session): void {
     session.machine = new PinchMachine(session.thresholds);
+    session.commands.reset();
+    session.completedPose = undefined;
     session.grab = undefined;
     session.lastFrame = -Infinity;
     window.clearTimeout(session.expiry);
@@ -370,9 +471,12 @@ export class GestureController {
     const progress = capture.progress(performance.now());
     if (progress) {
       this.update({
-        message:
-          progress.pose === 'open' ? 'Hold your hand open' : 'Pinch your thumb and index finger',
-        countdown: (Math.ceil(progress.remainingMs / 100) / 10).toFixed(1),
+        message: CALIBRATION_MESSAGE[progress.pose],
+        countdown: progress.holding
+          ? (Math.ceil(progress.remainingMs / 100) / 10).toFixed(1)
+          : undefined,
+        calibrationStep: progress.step,
+        calibrationTotal: progress.total,
       });
       return;
     }
@@ -382,6 +486,8 @@ export class GestureController {
       this.update({
         setup: 'choose',
         countdown: undefined,
+        calibrationStep: undefined,
+        calibrationTotal: undefined,
         calibrationIssue: reason,
         message: `Calibration incomplete. ${reason}`,
       });
@@ -402,6 +508,8 @@ export class GestureController {
     this.update({
       setup: 'ready',
       countdown: undefined,
+      calibrationStep: undefined,
+      calibrationTotal: undefined,
       calibrationIssue: undefined,
       message: LOOKING,
       practice: !session.practiceDone,

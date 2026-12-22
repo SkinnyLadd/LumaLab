@@ -2,7 +2,7 @@
 
 Only observed facts. Update in every PR.
 
-## Current state (2026-12-20)
+## Current state (2026-12-22)
 
 - **T0 Repo foundation: done** (Claude, committed directly to `main` as the bootstrap, per team decision).
 - **T1 Domain core + store: merged in PR #1.** Includes scene and challenge setup data, light and shadow geometry, command arbitration, and the external store with a React selector hook.
@@ -23,6 +23,23 @@ Only observed facts. Update in every PR.
 - Tooling flake: on Windows, moon twice reported "Failed to kill child process" and failed a task (`app:test` once, `app:build` once). Both passed on an immediate re-run, and the same commands run directly passed. CI on Linux has not shown it.
 - **T5b-1.1 — Pinch reliability** merged in [PR #17](https://github.com/SkinnyLadd/LumaLab/pull/17) at `a7bed17`. Its real-camera retest is pending.
 - **T5b-2 — Studio hand control** merged in PR #18. On 2026-12-20 Ahsan approved an exception to the gesture gate and freeze. The earlier [Legion results](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-7871708457) and [decision to cancel](https://github.com/SkinnyLadd/LumaLab/issues/14#issuecomment-7871713412) remain part of the record.
+- **T5c — Deliberate studio gesture vocabulary:** implemented on `feat/t5c-gesture-vocabulary` for [issue #20](https://github.com/SkinnyLadd/LumaLab/issues/20), not yet merged. Ahsan approved this final post-freeze scope on 2026-12-22.
+
+## T5c — Deliberate studio gesture vocabulary
+
+The consolidated implementation, commit, verification and manual-test record is in [T5C_GESTURE_HANDOFF.md](T5C_GESTURE_HANDOFF.md).
+
+Pinch-and-move still positions the light. After showing an open palm, hold pointing to select the next existing object, thumbs up to select the next light type, a V sign to select the next shading model, or three raised fingers to toggle matte/glossy on the selected object. Commands use the existing MediaPipe landmarks and domain commands; no model or dependency was added. Calibration verifies open palm, pinch and each command in six separate steps, while only open/pinch samples personalize thresholds. The panel explains every mapping and reports pending and completed commands.
+
+### Automated verification
+
+- Direct full-tree TypeScript, ESLint and Prettier checks exited 0. `node node_modules/vitest/vitest.mjs run` passed 327 tests in 33 files. The production Vite build completed with 84 transformed modules.
+- `node node_modules/@playwright/test/cli.js test --workers=2` passed all 18 Chromium journeys against the production build. The deterministic camera seam completed all six calibration steps, exercised object, light-type, shading and finish gestures through the production controller, then rechecked pinch motion, keyboard takeover, reference pause, Tutor flow and shutdown. The real local MediaPipe runtime test also passed.
+- `moon run app:check` could not start the task graph on this Windows environment: proto installed the pinned Node 26.14.0 but its pnpm 12.26.0 tool directory lacked `bin/pnpm.cjs`. The same lint, format, typecheck, test and build gates were run directly with the locked app dependencies under the system Node 26.1.0. pnpm reported the engine mismatch during the Playwright production build.
+
+### Open verification
+
+- Real-hand recognition of the four command poses, comfort, false commands, handedness and performance on the Legion and T480 remain unverified. The synthetic tests establish state-machine behaviour, not physical-camera accuracy. The historical pinch gate results remain unchanged.
 
 ## UX — Studio usability and landing page
 

@@ -1,25 +1,58 @@
 ﻿import { MAX_FRAME_AGE_MS, pinchRatio, type GestureFrame } from './pinchMachine';
 import type { CalibrationSample, CalibrationSamples } from './calibration';
+import { classifyCommandPose } from './poseClassifier';
 
-export const CALIBRATION_POSE_MS = 1500;
-const SETTLE_MS = 300;
+export const CALIBRATION_HOLD_MS = 800;
+export const MIN_CALIBRATION_FRAMES = 8;
+export const CALIBRATION_STEPS = [
+  'open',
+  'pinched',
+  'point',
+  'thumbsUp',
+  'victory',
+  'threeFingers',
+] as const;
+
+export type CalibrationPose = (typeof CALIBRATION_STEPS)[number];
+
+interface Hold {
+  startedAt: number;
+  frames: number;
+  samples: CalibrationSample[];
+}
+
+export interface CalibrationProgress {
+  pose: CalibrationPose;
+  step: number;
+  total: number;
+  holding: boolean;
+  remainingMs: number;
+}
 
 export class CalibrationCapture {
   private readonly open: CalibrationSample[] = [];
   private readonly pinched: CalibrationSample[] = [];
   private lastFrame = -Infinity;
+  private stepIndex = 0;
+  private hold: Hold | undefined;
 
   constructor(private readonly startedAt: number) {}
 
-  progress(now: number) {
-    const elapsed = now - this.startedAt;
-    if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= 2 * CALIBRATION_POSE_MS) return null;
-    const pose = elapsed < CALIBRATION_POSE_MS ? 'open' : 'pinched';
-    const remainingMs = (pose === 'open' ? CALIBRATION_POSE_MS : 2 * CALIBRATION_POSE_MS) - elapsed;
-    return { pose, remainingMs } as const;
+  progress(now: number): CalibrationProgress | null {
+    const pose = CALIBRATION_STEPS[this.stepIndex];
+    if (!pose || !Number.isFinite(now) || now < this.startedAt) return null;
+    if (now - this.lastFrame > MAX_FRAME_AGE_MS) this.hold = undefined;
+    const elapsed = this.hold ? Math.max(0, now - this.hold.startedAt) : 0;
+    return {
+      pose,
+      step: this.stepIndex + 1,
+      total: CALIBRATION_STEPS.length,
+      holding: this.hold !== undefined,
+      remainingMs: Math.max(0, CALIBRATION_HOLD_MS - elapsed),
+    };
   }
 
-  record(frame: GestureFrame, now: number): void {
+  record(frame: GestureFrame, now: number): { advanced: boolean; complete: boolean } {
     if (
       !Number.isFinite(now) ||
       !Number.isFinite(frame.t) ||
@@ -28,16 +61,45 @@ export class CalibrationCapture {
       frame.t > now ||
       now - frame.t > MAX_FRAME_AGE_MS
     ) {
-      return;
+      return { advanced: false, complete: this.complete };
     }
+    if (frame.t - this.lastFrame > MAX_FRAME_AGE_MS) this.hold = undefined;
     this.lastFrame = frame.t;
 
-    // Use the capture timestamp so a frame processed across a pose boundary stays in its own pose.
-    const progress = this.progress(frame.t);
-    if (!progress || CALIBRATION_POSE_MS - progress.remainingMs < SETTLE_MS || 'none' in frame)
-      return;
+    const pose = CALIBRATION_STEPS[this.stepIndex];
+    if (!pose || !('landmarks' in frame)) {
+      this.hold = undefined;
+      return { advanced: false, complete: this.complete };
+    }
     const ratio = pinchRatio(frame.landmarks, frame.aspectRatio);
-    if (ratio !== null) this[progress.pose].push({ t: frame.t, ratio });
+    const classified = classifyCommandPose(frame.landmarks, frame.aspectRatio);
+    const matches = pose === 'pinched' ? ratio !== null && ratio <= 0.55 : classified === pose;
+    if (!matches) {
+      this.hold = undefined;
+      return { advanced: false, complete: false };
+    }
+
+    this.hold ??= { startedAt: frame.t, frames: 0, samples: [] };
+    this.hold.frames += 1;
+    if ((pose === 'open' || pose === 'pinched') && ratio !== null) {
+      this.hold.samples.push({ t: frame.t, ratio });
+    }
+    if (
+      this.hold.frames < MIN_CALIBRATION_FRAMES ||
+      frame.t - this.hold.startedAt < CALIBRATION_HOLD_MS
+    ) {
+      return { advanced: false, complete: false };
+    }
+
+    if (pose === 'open') this.open.push(...this.hold.samples);
+    if (pose === 'pinched') this.pinched.push(...this.hold.samples);
+    this.stepIndex += 1;
+    this.hold = undefined;
+    return { advanced: true, complete: this.complete };
+  }
+
+  get complete(): boolean {
+    return this.stepIndex >= CALIBRATION_STEPS.length;
   }
 
   get samples(): CalibrationSamples {

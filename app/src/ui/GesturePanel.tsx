@@ -89,15 +89,38 @@ export function GesturePanel({ controller }: { controller: GestureController }) 
             aria-label="Mirrored camera preview"
           />
           <div>
+            {capturing && view.calibrationStep && view.calibrationTotal && (
+              <p>
+                Calibration step {view.calibrationStep} of {view.calibrationTotal}
+              </p>
+            )}
             {view.countdown && <p aria-hidden="true">{view.countdown} s</p>}
             {running && !view.paused && view.setup === 'choose' && (
               <p>Calibrate or use defaults to start moving the light.</p>
             )}
             {running && !view.paused && view.setup === 'ready' && (
-              <p>Pinch, move your hand, then release.</p>
+              <p>Pinch and move for the light, or hold a command gesture for half a second.</p>
             )}
           </div>
         </div>
+        {running && !view.paused && view.setup === 'ready' && (
+          <section className="gesture-vocabulary" aria-labelledby="gesture-vocabulary-title">
+            <h3 id="gesture-vocabulary-title">Gesture commands</h3>
+            <p>Show an open palm first to arm or cancel a command.</p>
+            <ul>
+              <li>
+                <span aria-hidden="true">☝</span> Point: next object
+              </li>
+              <li>
+                <span aria-hidden="true">👍</span> Thumbs up: next light type
+              </li>
+              <li>
+                <span aria-hidden="true">✌</span> V sign: next shading type
+              </li>
+              <li>Three fingers: matte or glossy</li>
+            </ul>
+          </section>
+        )}
         {view.camera === 'unavailable' && (
           <div className="gesture-actions">
             <button type="button" ref={restoreFocus} onClick={() => void controller.enable()}>

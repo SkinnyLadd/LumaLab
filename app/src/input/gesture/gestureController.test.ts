@@ -4,9 +4,10 @@ import { INITIAL_STUDIO_STATE } from '../../domain/defaults';
 import { angleDiff } from '../../domain/geometry';
 import { reduce } from '../../domain/reducer';
 import { createStore } from '../../store/createStore';
-import { fakeCamera, hand, mockVideoCallbacks } from '../../test/gestureCamera';
+import { commandHand, fakeCamera, hand, mockVideoCallbacks } from '../../test/gestureCamera';
 import { GestureController } from './gestureController';
 import type { GestureFrame } from './pinchMachine';
+import type { CommandPose } from './poseClassifier';
 
 let disconnect: (() => void) | undefined;
 
@@ -52,6 +53,19 @@ function setup(video = document.createElement('video'), supported = true) {
     advance(40);
     current().frame({ none: true, t: now() });
   };
+  const pose = (kind: CommandPose, ms = 40) => {
+    advance(ms);
+    current().frame(commandHand(now(), kind));
+  };
+  const armCommands = () => {
+    pose('open');
+    pose('open', 150);
+    pose('open', 150);
+  };
+  const holdCommand = (kind: Exclude<CommandPose, 'open'>) => {
+    pose(kind);
+    for (let frameIndex = 0; frameIndex < 4; frameIndex++) pose(kind, 125);
+  };
   const start = async () => {
     await gesture.enable();
     gesture.useDefaults();
@@ -67,12 +81,54 @@ function setup(video = document.createElement('video'), supported = true) {
     open,
     pinch,
     missing,
+    pose,
+    armCommands,
+    holdCommand,
     start,
     advance,
   };
 }
 
 describe('studio hand control', () => {
+  it.each([
+    { pose: 'point', command: 'selectObject', message: 'cube selected' },
+    { pose: 'thumbsUp', command: 'setLightType', message: 'point light selected' },
+    { pose: 'victory', command: 'setShading', message: 'pbr shading applied to sphere' },
+    { pose: 'threeFingers', command: 'setFinish', message: 'matte finish applied to sphere' },
+  ] as const)('applies one $command command after a deliberate $pose hold', async (testCase) => {
+    const { gesture, store, dispatch, pose, armCommands, holdCommand, start } = setup();
+    await start();
+    armCommands();
+    holdCommand(testCase.pose);
+
+    expect(store.getState()).toMatchObject({
+      selectedObjectId: testCase.pose === 'point' ? 'cube' : 'sphere',
+      light: { type: testCase.pose === 'thumbsUp' ? 'point' : 'spot' },
+      surfaces: {
+        sphere: {
+          shading: testCase.pose === 'victory' ? 'pbr' : 'phong',
+          finish: testCase.pose === 'threeFingers' ? 'matte' : 'glossy',
+        },
+      },
+    });
+    pose(testCase.pose, 125);
+    expect(gesture.getView().message).toBe(testCase.message);
+    expect(
+      dispatch.mock.calls.filter(([command]) => command.type === testCase.command),
+    ).toHaveLength(1);
+  });
+
+  it('cancels light movement as soon as a command pose appears', async () => {
+    const { gesture, store, open, pinch, pose, start } = setup();
+    await start();
+    open();
+    pinch();
+    const light = store.getState().light;
+    pose('point');
+    expect(store.getState()).toMatchObject({ gesture: 'ready', light });
+    expect(gesture.getView().message).toBe('Open your hand to arm gesture commands');
+  });
+
   it('holds open and closed, anchors on engagement and ignores fingertip travel with a stationary palm', async () => {
     const { gesture, store, frame, open, pinch, start, dispatch } = setup();
     gesture.dispatch({ type: 'playSweep' });
