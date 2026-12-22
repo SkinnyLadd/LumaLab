@@ -418,7 +418,7 @@ h1 a {
 }
 .gesture-body {
   overflow: auto;
-  max-height: clamp(8rem, 30dvh, 20rem);
+  max-height: clamp(16rem, 44dvh, 24rem);
   gap: 0.55rem;
 }
 .gesture-preview,
@@ -512,8 +512,8 @@ h1 a {
   font-size: 0.88em;
 }
 
-.gesture-preview > div {
-  min-width: 0;
+.gesture-preview-copy:empty {
+  display: none;
 }
 .gesture-preview {
   display: grid;
@@ -522,12 +522,14 @@ h1 a {
   text-align: center;
 }
 .gesture-preview-copy {
-  display: grid;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 0.2rem;
 }
 
 .gesture-preview video {
-  inline-size: clamp(9rem, 14vw, 11rem);
+  inline-size: clamp(13rem, 34dvh, 19rem);
   max-inline-size: 100%;
   aspect-ratio: 4 / 3;
   border: 1px solid var(--hairline);
@@ -933,9 +935,6 @@ h1 a {
   .light-fader input[type='range'] {
     inline-size: 4.75rem;
   }
-  .gesture-body {
-    max-height: 25dvh;
-  }
   .light-readout span {
     font-size: 1.2rem;
   }
@@ -1030,11 +1029,12 @@ h1 a {
     gap: 0.3rem;
     padding: 0.45rem;
   }
-  .gesture-body {
-    max-height: 15dvh;
+  .studio:has(.gesture-body:not([hidden])) {
+    height: auto;
+    min-height: 100dvh;
   }
   .studio-controls:has(.gesture-body:not([hidden])) {
-    min-height: 22rem;
+    min-height: 32rem;
     grid-template-rows: auto minmax(4.5rem, 1fr) auto;
   }
   .gesture-row {

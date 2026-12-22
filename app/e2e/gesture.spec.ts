@@ -176,6 +176,9 @@ test('drives the production studio with deterministic frames and honors manual i
 
   await page.getByRole('button', { name: 'Calibrate' }).press('Enter');
   await expect(page.getByText('Calibration step 1 of 9')).toBeVisible();
+  const preview = page.locator('video');
+  await expect(preview).toBeInViewport({ ratio: 0.99 });
+  expect(await preview.evaluate((video) => video.clientWidth)).toBeGreaterThan(200);
   await commandFrame('open');
   await expect(page.getByText('Gesture : Open palm')).toBeVisible();
   for (let index = 0; index < 7; index++) await commandFrame('open');
