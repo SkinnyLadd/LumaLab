@@ -86,64 +86,74 @@ test('drives the production studio with deterministic frames and honors manual i
     );
   };
   const commandFrame = async (
-    kind: 'open' | 'point' | 'thumbsUp' | 'victory' | 'threeFingers' | 'rock' | 'fist',
+    kind: 'open' | 'point' | 'thumbsUp' | 'victory' | 'threeFingers' | 'rock' | 'fist' | 'shaka',
     elapsed = 125,
+    offset = 0,
   ) => {
     await page.clock.runFor(elapsed);
-    await page.locator('video').evaluate((video, pose) => {
-      const landmarks = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.65 }));
-      landmarks[0] = { x: 0.5, y: 0.85 };
-      const fingers = [
-        [5, 6, 7, 8],
-        [9, 10, 11, 12],
-        [13, 14, 15, 16],
-        [17, 18, 19, 20],
-      ] as const;
-      const extended =
-        pose === 'open'
-          ? new Set([0, 1, 2, 3])
-          : pose === 'point'
-            ? new Set([0])
-            : pose === 'victory'
-              ? new Set([0, 1])
-              : pose === 'threeFingers'
-                ? new Set([0, 1, 2])
-                : pose === 'rock'
-                  ? new Set([0, 3])
-                  : new Set();
-      fingers.forEach(([mcp, pip, dip, tip], fingerIndex) => {
-        const x = 0.38 + fingerIndex * 0.08;
-        landmarks[mcp] = { x, y: 0.64 };
-        if (extended.has(fingerIndex)) {
-          const spread =
-            pose === 'victory' && fingerIndex < 2 ? (fingerIndex === 0 ? -0.035 : 0.035) : 0;
-          landmarks[pip] = { x: x + spread * 0.25, y: 0.48 };
-          landmarks[dip] = { x: x + spread * 0.6, y: 0.35 };
-          landmarks[tip] = { x: x + spread, y: 0.2 };
+    await page.locator('video').evaluate(
+      (video, { pose, offset }) => {
+        const landmarks = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.65 }));
+        landmarks[0] = { x: 0.5, y: 0.85 };
+        const fingers = [
+          [5, 6, 7, 8],
+          [9, 10, 11, 12],
+          [13, 14, 15, 16],
+          [17, 18, 19, 20],
+        ] as const;
+        const extended =
+          pose === 'open'
+            ? new Set([0, 1, 2, 3])
+            : pose === 'point'
+              ? new Set([0])
+              : pose === 'victory'
+                ? new Set([0, 1])
+                : pose === 'threeFingers'
+                  ? new Set([0, 1, 2])
+                  : pose === 'rock'
+                    ? new Set([0, 3])
+                    : new Set();
+        if (pose === 'shaka') extended.add(3);
+        fingers.forEach(([mcp, pip, dip, tip], fingerIndex) => {
+          const x = 0.38 + fingerIndex * 0.08;
+          landmarks[mcp] = { x, y: 0.64 };
+          if (extended.has(fingerIndex)) {
+            const spread =
+              pose === 'victory' && fingerIndex < 2 ? (fingerIndex === 0 ? -0.035 : 0.035) : 0;
+            landmarks[pip] = { x: x + spread * 0.25, y: 0.48 };
+            landmarks[dip] = { x: x + spread * 0.6, y: 0.35 };
+            landmarks[tip] = { x: x + spread, y: 0.2 };
+          } else {
+            landmarks[pip] = { x, y: 0.54 };
+            landmarks[dip] = { x: x + 0.04, y: 0.6 };
+            landmarks[tip] = { x: x + 0.06, y: 0.66 };
+          }
+        });
+        landmarks[1] = { x: 0.43, y: 0.7 };
+        landmarks[2] = { x: 0.4, y: 0.65 };
+        if (pose === 'thumbsUp') {
+          landmarks[3] = { x: 0.4, y: 0.48 };
+          landmarks[4] = { x: 0.4, y: 0.28 };
         } else {
-          landmarks[pip] = { x, y: 0.54 };
-          landmarks[dip] = { x: x + 0.04, y: 0.6 };
-          landmarks[tip] = { x: x + 0.06, y: 0.66 };
+          landmarks[3] = { x: 0.42, y: 0.62 };
+          landmarks[4] = {
+            x: pose === 'open' ? 0.2 : pose === 'fist' ? 0.5 : 0.46,
+            y: pose === 'fist' ? 0.68 : 0.66,
+          };
         }
-      });
-      landmarks[1] = { x: 0.43, y: 0.7 };
-      landmarks[2] = { x: 0.4, y: 0.65 };
-      if (pose === 'thumbsUp') {
-        landmarks[3] = { x: 0.4, y: 0.48 };
-        landmarks[4] = { x: 0.4, y: 0.28 };
-      } else {
-        landmarks[3] = { x: 0.42, y: 0.62 };
-        landmarks[4] = {
-          x: pose === 'open' ? 0.2 : pose === 'fist' ? 0.5 : 0.46,
-          y: pose === 'fist' ? 0.68 : 0.66,
-        };
-      }
-      video.dispatchEvent(
-        new CustomEvent('test-gesture-frame', {
-          detail: { t: performance.now(), landmarks, aspectRatio: 1 },
-        }),
-      );
-    }, kind);
+        if (pose === 'shaka') {
+          landmarks[3] = { x: 0.31, y: 0.62 };
+          landmarks[4] = { x: 0.2, y: 0.58 };
+        }
+        for (const point of landmarks) point.x += offset;
+        video.dispatchEvent(
+          new CustomEvent('test-gesture-frame', {
+            detail: { t: performance.now(), landmarks, aspectRatio: 1 },
+          }),
+        );
+      },
+      { pose: kind, offset },
+    );
   };
   const armCommand = async (waitForCooldown = false) => {
     if (waitForCooldown) await page.clock.runFor(1000);
@@ -152,7 +162,7 @@ test('drives the production studio with deterministic frames and honors manual i
     await commandFrame('open', 150);
   };
   const holdCommand = async (
-    kind: 'point' | 'thumbsUp' | 'victory' | 'threeFingers' | 'rock' | 'fist',
+    kind: 'point' | 'thumbsUp' | 'victory' | 'threeFingers' | 'rock' | 'fist' | 'shaka',
   ) => {
     await commandFrame(kind, 40);
     for (let index = 0; index < 4; index++) await commandFrame(kind);
@@ -167,7 +177,7 @@ test('drives the production studio with deterministic frames and honors manual i
   await page.getByRole('button', { name: 'Calibrate' }).press('Enter');
   await expect(page.getByText('Calibration step 1 of 6')).toBeVisible();
   await commandFrame('open');
-  await expect(page.getByText('Gesture: Open palm')).toBeVisible();
+  await expect(page.getByText('Gesture : Open palm')).toBeVisible();
   for (let index = 0; index < 7; index++) await commandFrame('open');
   await expect(page.getByText('Calibration step 2 of 6')).toBeVisible();
   for (let index = 0; index < 11; index++) await frame(0.32);
@@ -179,11 +189,32 @@ test('drives the production studio with deterministic frames and honors manual i
   for (let index = 0; index < 8; index++) await commandFrame('victory');
   await expect(page.getByText('Calibration step 6 of 6')).toBeVisible();
   for (let index = 0; index < 8; index++) await commandFrame('threeFingers');
-  await expect(page.getByRole('heading', { name: 'Gesture controls' })).toBeVisible();
+  const guide = page.getByRole('heading', { name: 'Gesture controls' });
+  await expect(guide).toBeHidden();
+  await page.getByRole('button', { name: 'Gesture information', exact: true }).click();
+  await expect(guide).toBeVisible();
+  for (const name of [
+    'Open palm',
+    'Pinch + move',
+    'Point',
+    'Thumbs up',
+    'V sign',
+    'Three fingers',
+    'Fist + move',
+    'Rock sign',
+    'Shaka',
+  ]) {
+    await expect(page.locator('#gesture-guide').getByText(name, { exact: true })).toBeVisible();
+  }
+  await page.keyboard.press('Escape');
+  await expect(guide).toBeHidden();
+  await expect(
+    page.getByRole('button', { name: 'Gesture information', exact: true }),
+  ).toBeFocused();
 
   await armCommand();
   await holdCommand('point');
-  await expect(page.getByText('Gesture: Pointing')).toBeVisible();
+  await expect(page.getByText('Gesture : Point')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Cube', exact: true })).toBeChecked();
   await armCommand(true);
   await holdCommand('thumbsUp');
@@ -195,12 +226,30 @@ test('drives the production studio with deterministic frames and honors manual i
   await holdCommand('threeFingers');
   await expect(handStatus(page)).toHaveText('matte finish applied to cube');
   await armCommand(true);
-  await holdCommand('rock');
-  await expect(handStatus(page)).toHaveText('Scene rotated');
-  await expect(page.getByText('Gesture: Rock sign')).toBeVisible();
-  await armCommand(true);
+  const plot = lamp(page).locator('svg g');
+  const initial = 'rotate(0 100 100)';
   await holdCommand('fist');
+  await expect(handStatus(page)).toHaveText('Move fist to rotate');
+  await expect(page.getByText('Gesture : Fist')).toBeVisible();
+  await commandFrame('fist', 50, 0.001);
+  await expect(plot).toHaveAttribute('transform', initial);
+  await commandFrame('fist', 50, 0.03);
+  await expect(plot).not.toHaveAttribute('transform', initial);
+  const rotated = await plot.getAttribute('transform');
+  await commandFrame('fist', 50, 0.06);
+  await expect(plot).not.toHaveAttribute('transform', rotated!);
+  const released = await plot.getAttribute('transform');
+  await commandFrame('open');
+  await commandFrame('fist', 50, -0.1);
+  await expect(plot).toHaveAttribute('transform', released!);
+  await expect(lamp(page)).toHaveAttribute('aria-valuenow', '45');
+  await page.getByRole('button', { name: 'Reset view' }).click();
+  await armCommand(true);
+  await holdCommand('rock');
   await expect(handStatus(page)).toHaveText('Scene zoomed in');
+  await armCommand(true);
+  await holdCommand('shaka');
+  await expect(handStatus(page)).toHaveText('Scene zoomed out');
   await page.getByRole('tab', { name: 'Surface' }).click();
   await expect(page.getByRole('radio', { name: 'PBR', exact: true })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Matte', exact: true })).toBeChecked();
@@ -208,7 +257,7 @@ test('drives the production studio with deterministic frames and honors manual i
 
   await open();
   await grip();
-  await expect(page.getByText('Gesture: Pinch')).toBeVisible();
+  await expect(page.getByText('Gesture : Pinch')).toBeVisible();
   await expect(handStatus(page)).toHaveText('Moving light');
   await expect(lamp(page)).toHaveAttribute('aria-valuenow', '45');
   await frame(0.18, 0.35);

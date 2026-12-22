@@ -174,18 +174,10 @@ it('keeps an incomplete step active and interrupts recalibration on cancel, Guid
   fireEvent.click(defaults);
   const recalibrate = screen.getByRole('button', { name: 'Recalibrate' });
   expect(recalibrate).toHaveFocus();
-  expect(screen.getByText(/Hold each command pose briefly/)).toBeVisible();
-  expect(screen.getByRole('heading', { name: 'Gesture controls' })).toBeVisible();
-  expect(screen.getByText('Open palm')).toBeVisible();
-  expect(screen.getByText('Pinch + move')).toBeVisible();
-  expect(screen.getByText('Point')).toBeVisible();
-  expect(screen.getByText('Thumbs up')).toBeVisible();
-  expect(screen.getByText('V sign')).toBeVisible();
-  expect(screen.getByText('Three fingers')).toBeVisible();
-  expect(screen.getByText('Rock sign')).toBeVisible();
-  expect(screen.getByText('Rotate scene')).toBeVisible();
-  expect(screen.getByText('Fist')).toBeVisible();
-  expect(screen.getByText('Zoom in')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Gesture information' })).toHaveAttribute(
+    'aria-controls',
+    'gesture-guide',
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Skip practice' }));
   expect(screen.queryByRole('button', { name: 'Skip practice' })).not.toBeInTheDocument();
   fireEvent.click(recalibrate);

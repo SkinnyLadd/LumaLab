@@ -90,7 +90,7 @@ const CALIBRATION_MESSAGE: Record<CalibrationPose, string> = {
 };
 const ACTIVE_GESTURE_LABEL: Record<CommandPose, string> = {
   open: 'Open palm',
-  point: 'Pointing',
+  point: 'Point',
   thumbsUp: 'Thumbs up',
   victory: 'V sign',
   threeFingers: 'Three fingers',
@@ -339,7 +339,7 @@ export class GestureController {
           observedRatio <= (session.thresholds?.engage ?? DEFAULT_THRESHOLDS.engage)
         ? 'Pinch'
         : 'landmarks' in frame && observedRatio !== null
-          ? 'Hand detected'
+          ? 'Unrecognized'
           : undefined;
     this.update({ activeGesture });
     if (session.capture) {

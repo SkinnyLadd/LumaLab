@@ -163,7 +163,7 @@ export function App() {
               )}
               {camera === 'running' && gestureView.activeGesture && (
                 <span className="gesture-live-indicator" aria-live="polite" aria-atomic="true">
-                  Gesture: {gestureView.activeGesture}
+                  Gesture : {gestureView.activeGesture}
                 </span>
               )}
               <canvas
