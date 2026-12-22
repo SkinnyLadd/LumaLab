@@ -4,7 +4,7 @@ export interface OneEuroOptions {
   dCutoff: number;
 }
 
-// Casiez, Roussel and Vogel, CHI 2012. https://doi.org/10.1145/2207676.2208639
+// Casiez, Roussel and Vogel, CHI 2012. https://gery.casiez.net/1euro/
 function lowPass(previous: number, current: number, cutoffHz: number, dt: number): number {
   // An RC low-pass has time constant tau = 1/(2πf). Each sample gets weight dt/(dt+tau).
   const tau = 1 / (2 * Math.PI * cutoffHz);

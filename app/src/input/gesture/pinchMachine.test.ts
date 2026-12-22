@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { TrialRecorder } from '../../test/trialRecorder';
 import { calibrate, DEFAULT_THRESHOLDS } from './calibration';
 import { MIN_PALM_SIZE, PinchMachine, pinchRatio } from './pinchMachine';
-import { TrialRecorder } from './spike/trialRecorder';
 
 function hand(t: number, ratio: number, x = 0.5, y = 0.5, aspectRatio = 1, palmWidth = 0.25) {
   const landmarks = Array.from({ length: 21 }, () => ({ x, y }));

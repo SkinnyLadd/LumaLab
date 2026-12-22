@@ -1,6 +1,6 @@
-﻿import { angleDiff, clampElevation, normaliseAzimuth } from '../../../domain/geometry';
-import { mapGesture } from '../mapping';
-import type { PinchOutput, PinchState } from '../pinchMachine';
+import { angleDiff, clampElevation, normaliseAzimuth } from '../domain/geometry';
+import { mapGesture } from '../input/gesture/mapping';
+import type { PinchOutput, PinchState } from '../input/gesture/pinchMachine';
 
 type TrialPhase = 'waiting' | 'engaged' | 'released';
 
