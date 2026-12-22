@@ -1,6 +1,6 @@
 # T5c gesture vocabulary — implementation and test handoff
 
-Status: implemented on `feat/t5c-gesture-vocabulary`; manual camera approval is pending. PR #21 contains the first five commits. Seven later commits, including this handoff, remain local until Hamza finishes testing.
+Ahsan confirmed final gesture testing and approved both PRs on 2026-12-23. PR #21 merged at 097fc03. PR #22 adds navigation, live feedback and the gesture list.
 
 ## Approved scope
 
@@ -16,8 +16,11 @@ The final gesture mapping is:
 | Thumbs up | Cycle spot → point → directional light |
 | V sign | Cycle flat → Gouraud → Phong → PBR shading |
 | Three raised fingers | Toggle matte/glossy on the selected object |
+| Fist and palm movement | Orbit the camera |
+| Rock sign | Zoom in |
+| Shaka | Zoom out |
 
-A closed fist was implemented first for the finish toggle. Hamza's camera test found that it was not recognized reliably, so commit `33f3d2d` replaced it with three raised fingers. Real-camera confirmation of the replacement is still pending.
+A closed fist was implemented first for the finish toggle. Hamza's camera test found that it was not recognized reliably, so commit `33f3d2d` replaced it with three raised fingers. PR #22 uses a fist for orbit with a separate movement threshold.
 
 ## Recognition and safety behavior
 
@@ -74,33 +77,15 @@ Open and pinch samples still calculate personalized engage/release thresholds. T
 | `ecc56ad` | Align step completion with the eight-sample threshold requirement |
 | `f3608d0` | Update architecture, plan, scope and status documentation |
 
-## Final local verification
+## Presentation rehearsal
 
-The final local revision after the calibration work passed:
+1. Start in Explore. Choose the sphere and switch from matte to glossy. Move the light and ask the audience to watch the highlight.
+2. Choose Challenges and Shadow target. Check the starting position, read the correction, then move the shadow into the ring. With the original spotlight, direction 200° and elevation 40° center the shadow.
+3. Open Gesture information to explain the controls. Closing the list resumes input. Choose Enable camera and Use defaults for a short demo, or calibrate in advance. Show an open palm, point to change objects, then pinch and move the light. Release and stop the camera.
+4. If tracking is unstable, use the object list, direction plot and height control. Reset view restores the camera. For a network outage, serve the production build locally as described in the README.
 
-- ESLint: exit 0.
-- Prettier check: exit 0.
-- TypeScript: exit 0.
-- Vitest: 327/327 tests across 33 files.
-- Vite production build: passed; 84 modules transformed.
-- Playwright Chromium: 18/18 journeys passed with two workers.
+## Verification
 
-The production gesture journey performs all nine calibration steps, exercises all seven command gestures, verifies the rendered object/light/shading/finish controls, and then rechecks pinch movement, keyboard takeover, reference pause, Tutor flow and camera shutdown.
+Codex reproduced object selection behind the gesture list with synthetic frames, then verified the fix in Chromium. The browser journey also checks that opening the list during calibration preserves the current step. See STATUS.md for commands and results.
 
-`moon run app:check` could not start its task graph on this Windows environment because proto's pnpm 12.26.0 installation lacked `bin/pnpm.cjs`. Every constituent check was therefore run directly with the locked app dependencies. The initial five-commit PR revision passed GitHub's `check-and-deploy` workflow; the later local commits have not yet been pushed or checked by GitHub CI.
-
-## Manual evidence and remaining work
-
-Observed manually:
-
-- The original fist finish gesture was not recognized reliably on Hamza's camera.
-
-Not yet verified manually on the final revision:
-
-- Completion of all nine calibration steps with a real hand.
-- Three-finger matte/glossy toggling.
-- False command frequency and comfort.
-- Left/right-handed behavior.
-- Legion and T480 performance.
-
-Do not merge PR #21 until the final real-camera flow has been tested. After approval, push the seven local commits, update the PR description if needed, and wait for GitHub CI before review or merge.
+Ahsan reported testing the final gestures before the dialog fix. No per-pose accuracy counts, false-command rates, handedness comparisons or laptop performance measurements accompanied that approval. The automated tests use synthetic landmarks and a fake camera.

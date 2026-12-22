@@ -159,6 +159,7 @@ export class GestureController {
   private video: HTMLVideoElement | undefined;
   private session: Session | undefined;
   private guideOpen = false;
+  private informationOpen = false;
   private tutorOpen = false;
   private view = OFF;
   private readonly listeners = new Set<() => void>();
@@ -267,6 +268,13 @@ export class GestureController {
     this.syncPause();
   };
 
+  setInformationOpen = (open: boolean): void => {
+    this.informationOpen = open;
+    // Let students look up a pose without restarting the nine-step calibration.
+    // Frame intake stops while the dialog is open, so the current hold expires.
+    this.syncPause();
+  };
+
   setGuideOpen = (open: boolean): void => {
     this.guideOpen = open;
     this.syncPause();
@@ -340,7 +348,7 @@ export class GestureController {
   }
 
   private onFrame(session: Session, frame: GestureFrame): void {
-    if (session !== this.session || this.view.paused) return;
+    if (session !== this.session || this.view.paused || this.informationOpen) return;
     const now = performance.now();
     const observedPose =
       'landmarks' in frame ? classifyCommandPose(frame.landmarks, frame.aspectRatio) : null;
@@ -537,7 +545,11 @@ export class GestureController {
   private syncPause = (): void => {
     const session = this.session;
     if (!session || this.view.camera !== 'running') return;
-    const paused = this.guideOpen || this.tutorOpen || this.store.getState().referencePreview;
+    const paused =
+      this.guideOpen ||
+      (this.informationOpen && !session.capture) ||
+      this.tutorOpen ||
+      this.store.getState().referencePreview;
     if (paused === this.view.paused) return;
     this.stopCalibration(session);
     this.update({

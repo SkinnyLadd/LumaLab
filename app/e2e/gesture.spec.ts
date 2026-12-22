@@ -183,6 +183,10 @@ test('drives the production studio with deterministic frames and honors manual i
   await expect(page.getByText('Gesture : Open palm')).toBeVisible();
   for (let index = 0; index < 7; index++) await commandFrame('open');
   await expect(page.getByText('Calibration step 2 of 9')).toBeVisible();
+  await page.getByRole('button', { name: 'Gesture information' }).click();
+  for (let index = 0; index < 11; index++) await frame(0.32);
+  await page.getByRole('button', { name: 'Close gesture information' }).click();
+  await expect(page.getByText('Calibration step 2 of 9')).toBeVisible();
   for (let index = 0; index < 11; index++) await frame(0.32);
   await expect(page.getByText('Calibration step 3 of 9')).toBeVisible();
   for (let index = 0; index < 8; index++) await commandFrame('point');
@@ -203,6 +207,8 @@ test('drives the production studio with deterministic frames and honors manual i
   await expect(guide).toBeHidden();
   await page.getByRole('button', { name: 'Gesture information', exact: true }).click();
   await expect(guide).toBeVisible();
+  await armCommand();
+  await holdCommand('point');
   for (const name of [
     'Open palm',
     'Pinch + move',
@@ -218,6 +224,7 @@ test('drives the production studio with deterministic frames and honors manual i
   }
   await page.keyboard.press('Escape');
   await expect(guide).toBeHidden();
+  await expect(page.getByRole('radio', { name: 'Sphere', exact: true })).toBeChecked();
   await expect(
     page.getByRole('button', { name: 'Gesture information', exact: true }),
   ).toBeFocused();

@@ -44,7 +44,10 @@ export function GesturePanel({ controller }: { controller: GestureController }) 
         </button>
         <button
           type="button"
-          onClick={() => guide.current?.showModal()}
+          onClick={() => {
+            guide.current?.showModal();
+            controller.setInformationOpen(true);
+          }}
           aria-haspopup="dialog"
           aria-controls="gesture-guide"
           aria-label="Gesture information"
@@ -69,6 +72,7 @@ export function GesturePanel({ controller }: { controller: GestureController }) 
       </div>
       <dialog
         ref={guide}
+        onClose={() => controller.setInformationOpen(false)}
         id="gesture-guide"
         className="gesture-vocabulary"
         aria-labelledby="gesture-vocabulary-title"
