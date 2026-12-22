@@ -1,7 +1,7 @@
 import type { Point } from './pinchMachine';
 
 export type CommandPose =
-  'open' | 'point' | 'thumbsUp' | 'victory' | 'threeFingers' | 'rock' | 'fist';
+  'open' | 'point' | 'thumbsUp' | 'victory' | 'threeFingers' | 'rock' | 'fist' | 'shaka';
 
 type Finger = readonly [mcp: number, pip: number, dip: number, tip: number];
 
@@ -47,7 +47,7 @@ function fingerState(points: readonly Point[], finger: Finger, wrist: Point) {
 }
 
 /**
- * Classifies five deliberately distinct static poses from normalized MediaPipe landmarks.
+ * Classifies deliberately distinct static poses from normalized MediaPipe landmarks.
  * Distances are corrected for the video aspect ratio and compared with palm size, so the
  * thresholds do not depend on camera distance or left/right handedness.
  */
@@ -89,6 +89,7 @@ export function classifyCommandPose(
     thumbIp.y < thumbMcp.y &&
     (wrist.y - thumbTip.y) / palmSize > 1.1;
   if (allFolded && thumbRaised) return 'thumbsUp';
+  if (little.extended && index.folded && middle.folded && ring.folded && thumbStraight && distance(thumbTip, middleMcp) > palmSize * 0.8) return 'shaka';
   const compactFist = [8, 12, 16, 20].every(
     (tip) => distance(wrist, points[tip]!) / palmSize < 1.5,
   );
