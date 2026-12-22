@@ -25,13 +25,17 @@ Only observed facts. Update in every PR.
 - **T5b-2 — Studio hand control** merged in PR #18. On 2026-12-20 Ahsan approved an exception to the gesture gate and freeze. The earlier [Legion results](https://github.com/SkinnyLadd/LumaLab/issues/16#issuecomment-7871708457) and [decision to cancel](https://github.com/SkinnyLadd/LumaLab/issues/14#issuecomment-7871713412) remain part of the record.
 - **T5c — Deliberate studio gesture vocabulary:** implemented on `feat/t5c-gesture-vocabulary` for [issue #20](https://github.com/SkinnyLadd/LumaLab/issues/20), not yet merged. Ahsan approved this final post-freeze scope on 2026-12-22.
 
+## Gesture workspace follow-up ([PR #22](https://github.com/SkinnyLadd/LumaLab/pull/22))
+
+The viewport names the pose (for example, **Gesture : Fist**). The hand panel centers a larger preview and provides an information button for all nine mappings, including pinch. Escape closes the dialog and returns focus.
+
+Show an open palm for 300 ms, then hold a fist for 500 ms. Move horizontally or vertically to orbit. Release to stop. The first position anchors the drag. Small movements accumulate until they exceed the jitter threshold, and large steps are capped. Tracking loss clears the anchor. After rearming, hold index and pinky (rock sign) to zoom in, or thumb and pinky (shaka) to zoom out. Zoom steps are reciprocal and bounded by the scene camera limits. Allow one second between commands before rearming. The six calibration steps cover the original gestures.
+
+Codex ran TypeScript, ESLint, Prettier, Vitest (334/334) and Playwright with a production build (18/18). Moon could not locate its pinned pnpm executable locally. The browser journey uses synthetic landmarks. Fist tracking and pose separation on a physical webcam remain unverified.
+
 ## T5c — Deliberate studio gesture vocabulary
 
 The consolidated implementation, commit, verification and manual-test record is in [T5C_GESTURE_HANDOFF.md](T5C_GESTURE_HANDOFF.md).
-
-## T5c workspace UI follow-up (separate PR)
-
-The workspace gesture feedback changes are in progress on `feat/t5c-gesture-workspace-ui`, stacked on the T5c gesture vocabulary branch. The studio displays the current recognized pose, the camera preview is larger and centered in the hand-control panel, and one compact guide lists all gesture mappings. Rock sign rotates the scene by 45 degrees and fist zooms in; both use the existing open-palm rearm flow. Direct TypeScript, ESLint and production build passed; Vitest passed 332/332 tests and Chromium E2E passed 18/18 tests. This follow-up has not been pushed or opened as a PR yet.
 
 Pinch-and-move still positions the light. After showing an open palm, hold pointing to select the next existing object, thumbs up to select the next light type, a V sign to select the next shading model, or three raised fingers to toggle matte/glossy on the selected object. Commands use the existing MediaPipe landmarks and domain commands; no model or dependency was added. Calibration verifies open palm, pinch and each command in six separate steps, while only open/pinch samples personalize thresholds. The panel explains every mapping and reports pending and completed commands.
 
