@@ -1,5 +1,5 @@
-﻿import { expect, it } from 'vitest';
-import type { PinchOutput, PinchState, Point } from '../pinchMachine';
+import { expect, it } from 'vitest';
+import type { PinchOutput, PinchState, Point } from '../input/gesture/pinchMachine';
 import { TrialRecorder } from './trialRecorder';
 
 function output(state: PinchState, delta: Point | null = null, armed = false): PinchOutput {

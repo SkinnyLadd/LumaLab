@@ -35,8 +35,7 @@ tasks:
 
   format:
     command: 'prettier --check .'
-    inputs:
-      ['@group(sources)', '@group(configs)', 'e2e/**/*', 'scripts/**/*', 'spike/**/*', '**/*.md']
+    inputs: ['@group(sources)', '@group(configs)', 'e2e/**/*', 'scripts/**/*', '**/*.md']
 
   typecheck:
     command: 'tsc --noEmit'

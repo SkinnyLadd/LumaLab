@@ -21,7 +21,7 @@ function renderControls() {
 
 afterEach(cleanup);
 
-describe('T4 studio controls', () => {
+describe('studio controls', () => {
   it('keeps disabled surface choices visible when nothing is selected', () => {
     const { store } = renderControls();
     const surface = within(screen.getByRole('group', { name: 'Surface' }));
