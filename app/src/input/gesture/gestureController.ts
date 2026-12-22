@@ -10,7 +10,8 @@ import { mapGesture } from './mapping';
 import {
   MAX_FRAME_AGE_MS,
   PinchMachine,
-  pinchRatio,
+  measureHand,
+  type Point,
   type GestureFrame,
   type PinchOutput,
 } from './pinchMachine';
@@ -67,6 +68,7 @@ const COMMAND_POSES = new Set<CommandPose>([
   'victory',
   'threeFingers',
   'rock',
+  'shaka',
   'fist',
 ]);
 const COMMAND_HOLD_MESSAGE: Record<GestureCommand, string> = {
@@ -74,8 +76,9 @@ const COMMAND_HOLD_MESSAGE: Record<GestureCommand, string> = {
   cycleLightType: 'Hold thumbs up to change the light type',
   cycleShading: 'Hold the V sign to change the surface shading',
   toggleFinish: 'Hold three fingers up to change the surface finish',
-  rotateView: 'Hold the rock sign to rotate the scene',
-  zoomView: 'Hold a fist to zoom in',
+  rotateView: 'Hold a fist to start rotating',
+  zoomIn: 'Hold the rock sign to zoom in',
+  zoomOut: 'Hold the shaka sign to zoom out',
 };
 const CALIBRATION_MESSAGE: Record<CalibrationPose, string> = {
   open: 'Hold your hand open',
@@ -93,6 +96,7 @@ const ACTIVE_GESTURE_LABEL: Record<CommandPose, string> = {
   threeFingers: 'Three fingers',
   rock: 'Rock sign',
   fist: 'Fist',
+  shaka: 'Shaka',
 };
 
 function nextValue<T>(values: readonly T[], current: T | null): T {
@@ -106,7 +110,12 @@ interface Grab {
   peak: number;
 }
 
+export type SceneCommand =
+  | { type: 'rotate'; horizontal: number; vertical: number }
+  | { type: 'zoom'; direction: 'in' | 'out' };
+
 interface Session {
+  orbitAnchor?: Point | undefined;
   video: HTMLVideoElement;
   listeners: AbortController;
   unsubscribe: () => void;
@@ -144,7 +153,7 @@ export class GestureController {
   constructor(
     private readonly store: StudioStore,
     private readonly loadCamera: CameraLoader = () => import('./cameraAdapter'),
-    private readonly sceneCommand: (command: 'rotate' | 'zoom') => void = () => undefined,
+    private readonly sceneCommand: (command: SceneCommand) => void = () => undefined,
   ) {}
 
   getView = () => this.view;
@@ -226,6 +235,16 @@ export class GestureController {
       ('source' in command && (command.source === 'ui' || command.source === 'keyboard'))
     ) {
       this.cancelGrip();
+    }
+    if (
+      this.session &&
+      (command.type === 'resetView' ||
+        command.type === 'setMode' ||
+        command.type === 'resetChallenge')
+    ) {
+      this.session.orbitAnchor = undefined;
+      this.session.completedPose = undefined;
+      this.session.commands.loseTracking();
     }
     this.store.dispatch(command);
   };
@@ -312,8 +331,8 @@ export class GestureController {
     const now = performance.now();
     const observedPose =
       'landmarks' in frame ? classifyCommandPose(frame.landmarks, frame.aspectRatio) : null;
-    const observedRatio =
-      'landmarks' in frame ? pinchRatio(frame.landmarks, frame.aspectRatio) : null;
+    const hand = 'landmarks' in frame ? measureHand(frame.landmarks, frame.aspectRatio) : null;
+    const observedRatio = hand?.ratio ?? null;
     const activeGesture = observedPose
       ? ACTIVE_GESTURE_LABEL[observedPose]
       : observedRatio !== null &&
@@ -340,15 +359,34 @@ export class GestureController {
     // A new callback can run before an overdue expiry timer gets CPU time.
     if (frame.t - session.lastFrame > MAX_FRAME_AGE_MS) {
       session.commands.loseTracking();
+      session.orbitAnchor = undefined;
+      session.completedPose = undefined;
       this.applyPinch(session, session.machine.expire(frame.t), frame.t);
     }
     session.lastFrame = frame.t;
     const pose = observedPose;
+    if (pose !== 'fist' || !hand) session.orbitAnchor = undefined;
     if (!('landmarks' in frame)) session.commands.loseTracking();
     const commandOutput = session.commands.update(pose, frame.t);
     if (pose && COMMAND_POSES.has(pose)) {
       this.suppressPinch(session);
-      if (commandOutput.command) {
+      if (pose === 'fist' && hand && session.orbitAnchor) {
+        // Track the palm, ignoring fingertip motion. Keep the anchor for tiny
+        // steps so slow drags accumulate while stationary jitter is filtered.
+        const dx = session.orbitAnchor.x - hand.center.x;
+        const dy = hand.center.y - session.orbitAnchor.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance > 0.004) {
+          session.orbitAnchor = hand.center;
+          // Mirror x like the preview and cap jumps from noisy landmarks.
+          const gain = Math.PI * 2 * Math.min(1, 0.035 / distance);
+          this.sceneCommand({ type: 'rotate', horizontal: dx * gain, vertical: dy * gain });
+        }
+      } else if (commandOutput.command === 'rotateView' && hand) {
+        session.orbitAnchor = hand.center;
+        session.completedPose = pose;
+        this.update({ message: 'Move fist to rotate' });
+      } else if (commandOutput.command && commandOutput.command !== 'rotateView') {
         session.completedPose = pose;
         this.runGestureCommand(commandOutput.command);
       } else if (session.completedPose !== pose) {
@@ -369,6 +407,7 @@ export class GestureController {
         if (session === this.session) {
           const time = performance.now();
           session.commands.loseTracking();
+          session.orbitAnchor = undefined;
           session.completedPose = undefined;
           this.update({ activeGesture: undefined });
           this.applyPinch(session, session.machine.expire(time), time);
@@ -442,11 +481,11 @@ export class GestureController {
     this.publish('ready');
   }
 
-  private runGestureCommand(command: GestureCommand): void {
-    if (command === 'rotateView' || command === 'zoomView') {
-      const action = command === 'rotateView' ? 'rotate' : 'zoom';
-      this.sceneCommand(action);
-      this.update({ message: action === 'rotate' ? 'Scene rotated' : 'Scene zoomed in' });
+  private runGestureCommand(command: Exclude<GestureCommand, 'rotateView'>): void {
+    if (command === 'zoomIn' || command === 'zoomOut') {
+      const direction = command === 'zoomIn' ? 'in' : 'out';
+      this.sceneCommand({ type: 'zoom', direction });
+      this.update({ message: 'Scene zoomed ' + direction });
       return;
     }
     const state = this.store.getState();
@@ -499,6 +538,7 @@ export class GestureController {
   private resetMachine(session: Session): void {
     session.machine = new PinchMachine(session.thresholds);
     session.commands.reset();
+    session.orbitAnchor = undefined;
     session.completedPose = undefined;
     session.grab = undefined;
     session.lastFrame = -Infinity;

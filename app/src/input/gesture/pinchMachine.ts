@@ -30,7 +30,7 @@ function isFinitePoint(point: Point | undefined): point is Point {
   return !!point && Number.isFinite(point.x) && Number.isFinite(point.y);
 }
 
-function measureHand(landmarks: readonly Point[], aspectRatio: number) {
+export function measureHand(landmarks: readonly Point[], aspectRatio: number) {
   const wrist = landmarks[0];
   const thumbTip = landmarks[4];
   const indexMcp = landmarks[5];

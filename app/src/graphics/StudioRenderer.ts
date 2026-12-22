@@ -125,17 +125,19 @@ export class StudioRenderer {
     this.resize();
   }
 
-  rotateView(): void {
+  rotateView(horizontal: number, vertical: number): void {
     const studio = this.studio;
     if (!studio) return;
-    studio.controls.rotateLeft(Math.PI / 4);
+    studio.controls.rotateLeft(horizontal);
+    studio.controls.rotateUp(vertical);
     studio.controls.update();
   }
 
-  zoomView(): void {
+  zoomView(direction: 'in' | 'out'): void {
     const studio = this.studio;
     if (!studio) return;
-    studio.controls.dollyOut(1.2);
+    if (direction === 'in') studio.controls.dollyIn(1 / 1.2);
+    else studio.controls.dollyOut(1 / 1.2);
     studio.controls.update();
   }
 

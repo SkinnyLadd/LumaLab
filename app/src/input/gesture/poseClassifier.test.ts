@@ -65,21 +65,30 @@ function pose(kind: CommandPose | 'ambiguous'): Point[] {
     points[4] = { x: 0.46, y: 0.66 };
     if (kind === 'fist') points[4] = { x: 0.5, y: 0.68 };
   }
-  if(kind === 'shaka'){points[3]={x:0.31,y:0.62};points[4]={x:0.2,y:0.58};}
+  if (kind === 'shaka') {
+    points[3] = { x: 0.31, y: 0.62 };
+    points[4] = { x: 0.2, y: 0.58 };
+  }
   if (kind === 'ambiguous') points[8] = { x: 0.4, y: 0.5 };
   return points;
 }
 
 describe('classifyCommandPose', () => {
-  it.each<CommandPose>(['open', 'point', 'thumbsUp', 'victory', 'threeFingers', 'rock', 'fist', 'shaka'])(
-    'recognizes %s independent of scale, translation and aspect ratio',
-    (kind) => {
-      const original = pose(kind);
-      expect(classifyCommandPose(original, 1)).toBe(kind);
-      const transformed = original.map(({ x, y }) => ({ x: 0.2 + x * 0.6, y: 0.1 + y * 1.2 }));
-      expect(classifyCommandPose(transformed, 2)).toBe(kind);
-    },
-  );
+  it.each<CommandPose>([
+    'open',
+    'point',
+    'thumbsUp',
+    'victory',
+    'threeFingers',
+    'rock',
+    'fist',
+    'shaka',
+  ])('recognizes %s independent of scale, translation and aspect ratio', (kind) => {
+    const original = pose(kind);
+    expect(classifyCommandPose(original, 1)).toBe(kind);
+    const transformed = original.map(({ x, y }) => ({ x: 0.2 + x * 0.6, y: 0.1 + y * 1.2 }));
+    expect(classifyCommandPose(transformed, 2)).toBe(kind);
+  });
 
   it('rejects ambiguous and malformed landmarks', () => {
     expect(classifyCommandPose(pose('ambiguous'), 1)).toBeNull();

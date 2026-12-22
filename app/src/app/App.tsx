@@ -5,7 +5,7 @@ import type { Command } from '../domain/commands';
 import { reduce } from '../domain/reducer';
 import { StudioRenderer } from '../graphics/StudioRenderer';
 import type { RendererError } from '../graphics/StudioRenderer';
-import { GestureController } from '../input/gesture/gestureController';
+import { GestureController, type SceneCommand } from '../input/gesture/gestureController';
 import { bindKeyboardShortcuts } from '../input/keyboardShortcuts';
 import { createStore } from '../store/createStore';
 import { StudioStoreContext } from '../store/useStudio';
@@ -28,9 +28,9 @@ const getProfileStorage = () => window.localStorage;
 class SceneGestureBridge {
   renderer: StudioRenderer | null = null;
 
-  run(command: 'rotate' | 'zoom') {
-    if (command === 'rotate') this.renderer?.rotateView();
-    else this.renderer?.zoomView();
+  run(command: SceneCommand) {
+    if (command.type === 'rotate') this.renderer?.rotateView(command.horizontal, command.vertical);
+    else this.renderer?.zoomView(command.direction);
   }
 }
 

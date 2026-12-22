@@ -89,7 +89,15 @@ export function classifyCommandPose(
     thumbIp.y < thumbMcp.y &&
     (wrist.y - thumbTip.y) / palmSize > 1.1;
   if (allFolded && thumbRaised) return 'thumbsUp';
-  if (little.extended && index.folded && middle.folded && ring.folded && thumbStraight && distance(thumbTip, middleMcp) > palmSize * 0.8) return 'shaka';
+  if (
+    little.extended &&
+    index.folded &&
+    middle.folded &&
+    ring.folded &&
+    thumbStraight &&
+    distance(thumbTip, middleMcp) > palmSize * 0.8
+  )
+    return 'shaka';
   const compactFist = [8, 12, 16, 20].every(
     (tip) => distance(wrist, points[tip]!) / palmSize < 1.5,
   );
